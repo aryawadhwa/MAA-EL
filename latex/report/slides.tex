@@ -1,0 +1,88 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\graphicspath{{../../outputs/figures/}{outputs/figures/}}
+
+\title[Low-Rank Background Removal]{Background Removal in Surveillance Video via Top-$k$ Singular Subspace Projection}
+\subtitle{AI255TBC Experiential Learning --- Review 2 (15-Minute Talk)}
+\author{
+  % TODO (Team): Add 3 or 4 member names
+  Member 1 \and Member 2 \and Member 3
+}
+\date{\today}
+
+\begin{document}
+
+% Target: 12--15 slides for a 15-minute presentation (Beamer only; no PPT/Canva/Keynote).
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{1. Surveillance Background Modeling}
+  % TODO (Team): Problem statement: X in R^{m x n}, low-rank background B, moving residual R.
+\end{frame}
+
+\begin{frame}{2. Mathematical Methods (Unit I)}
+  % TODO (Team): Brief comparison of Full SVD, Randomized SVD, and Power Iteration formulations.
+\end{frame}
+
+\begin{frame}{3. Theoretical Complexity Summary}
+  % TODO (Team): Big-O time and memory for each method.
+\end{frame}
+
+\begin{frame}{4. First-Principles Code & Library Validation}
+  % TODO (Team): Highlight pure-NumPy implementation and validation error vs SciPy/sklearn.
+\end{frame}
+
+\begin{frame}{5. Dataset & Experimental Protocol}
+  % TODO (Team): CDnet 2014 sequence(s), ROI/temporalROI handling, shared k, threshold, seeds.
+\end{frame}
+
+\begin{frame}{6. Qualitative Separation Output}
+  \centering
+  \includegraphics[width=0.92\linewidth,height=0.72\textheight,keepaspectratio]{qualitative_comparison.png}
+\end{frame}
+
+\begin{frame}{7. Quantitative Comparison Table}
+  \centering
+  \tiny
+  \IfFileExists{../../outputs/tables/comparison.tex}{%
+    \input{../../outputs/tables/comparison.tex}%
+  }{%
+    \input{outputs/tables/comparison.tex}%
+  }
+\end{frame}
+
+\begin{frame}{8. Log--Log Runtime Scaling (5+ Sizes)}
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.72\textheight,keepaspectratio]{scaling_loglog.png}
+\end{frame}
+
+\begin{frame}{9. Slope Analysis & Foreground F1 Scaling}
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.65\textheight,keepaspectratio]{f1_vs_scale.png}
+  % TODO (Team): Add 1--2 bullets comparing fitted vs theoretical slopes.
+\end{frame}
+
+\begin{frame}{10. Stress Tests Overview}
+  \centering
+  \includegraphics[width=0.92\linewidth,height=0.74\textheight,keepaspectratio]{stress_tests.png}
+\end{frame}
+
+\begin{frame}{11. Mathematical Failure Analysis}
+  % TODO (Team): Explain spectral gap collapse and orthogonal initialization mathematically.
+\end{frame}
+
+\begin{frame}{12. Recommendation & Trade-Off Boundaries}
+  % TODO (Team): State recommended method and when you would switch.
+\end{frame}
+
+\begin{frame}{13. Live Demo}
+  % TODO (Team): Live terminal / video demo (`python -m src.demo ...`) on CDnet 2014 or campus corridor video.
+\end{frame}
+
+\end{document}

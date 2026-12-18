@@ -1,0 +1,119 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\graphicspath{{../../outputs/figures/}{outputs/figures/}}
+
+\title{Background Removal in Surveillance Video via Low-Rank Singular Subspace Projection}
+\author{
+  % TODO (Team): Replace with your 3 or 4 team member names and roll numbers
+  Member 1 (Roll No.) \and
+  Member 2 (Roll No.) \and
+  Member 3 (Roll No.)
+}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% TODO (Team): Summarize your problem, methods, measured results, and recommendation in your own words.
+\end{abstract}
+
+% Target length per brief: 10--15 pages (PDF + .tex source).
+
+\section{Introduction and Problem Formulation}
+% TODO (Team): Define surveillance background modeling, frame-column stacking X in R^{m x n},
+% orthogonal projection B = U_k (U_k^T X), residual R = X - B, and foreground F1 evaluation
+% on CDnet 2014 (ROI and temporalROI rules) \cite{wang2014cdnet,oliver2000bayesian}.
+
+\section{Mathematical Derivations (Syllabus Unit I)}
+% TODO (Team): Derive all three algorithms in your own notation and state time and space Big-O.
+
+\subsection{Full SVD (Householder QR and Golub--Kahan Bidiagonal SVD)}
+% TODO (Team): Derive Householder reflections, Chan's R-SVD, bidiagonalization, implicit QR \cite{golub2013matrix}.
+
+\subsection{Randomized SVD}
+% TODO (Team): Derive random Gaussian projection, subspace iteration, and error intuition \cite{halko2011finding}.
+
+\subsection{Power Iteration with Hotelling Deflation}
+% TODO (Team): Derive power iteration on X^T X without forming X^T X, stopping rule, convergence rate, and deflation.
+
+\section{First-Principles Implementation and Validation}
+% TODO (Team): Explain your pure-NumPy code structure (`src/linalg.py`, `src/methods.py`) and
+% report your small-case verification outputs against SciPy and scikit-learn (`outputs/tables/validation.csv`).
+
+\section{Experimental Setup}
+% TODO (Team): Describe dataset sequence(s), hyperparameters (k, threshold, seed), hardware specs,
+% and the 5+ size sweeps for frame count and spatial resolution.
+
+\section{Results and Complexity Analysis}
+
+\subsection{Accuracy and Cost Comparison}
+\begin{table}[htbp]
+  \centering
+  \caption{Comparison of foreground F1-score, runtime, working memory, and theoretical complexity.}
+  \label{tab:comparison}
+  \IfFileExists{../../outputs/tables/comparison.tex}{%
+    \input{../../outputs/tables/comparison.tex}%
+  }{%
+    \input{outputs/tables/comparison.tex}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{qualitative_comparison.png}
+  \caption{Qualitative separation of input, low-rank background, residual, and binary foreground mask.}
+  \label{fig:qualitative}
+\end{figure}
+
+\subsection{Log--Log Runtime Scaling and F1 vs.\ Problem Size}
+\begin{table}[htbp]
+  \centering
+  \caption{Fitted log--log runtime slopes vs.\ theoretical Big-O exponents.}
+  \label{tab:slopes}
+  \IfFileExists{../../outputs/tables/scaling_slopes.tex}{%
+    \input{../../outputs/tables/scaling_slopes.tex}%
+  }{%
+    \input{outputs/tables/scaling_slopes.tex}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{scaling_loglog.png}
+  \caption{Log--log runtime scaling with growing frame count and pixel resolution.}
+  \label{fig:scaling_loglog}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{f1_vs_scale.png}
+  \caption{Foreground F1-score as frame count and spatial resolution increase.}
+  \label{fig:f1_scale}
+\end{figure}
+
+% TODO (Team): Explain your observed slopes vs theoretical Big-O slopes (BLAS caching, Python loop constants, etc.).
+
+\section{Stress Tests and Failure Analysis}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{stress_tests.png}
+  \caption{Stress tests: spectral gap decay, poor initialization, additive Gaussian noise, and rank $k$.}
+  \label{fig:stress}
+\end{figure}
+
+% TODO (Team): Mathematically explain your failure cases (spectral ratio sigma_{k+1}/sigma_k -> 1,
+% orthogonal initialization v_0 _|_ v_1, noise singular bulk, foreground absorption at large k).
+
+\section{Discussion and Method Recommendation}
+% TODO (Team): State which method you recommend for real-time vs offline surveillance background removal
+% and the exact conditions under which you would switch methods.
+
+\bibliographystyle{plain}
+\bibliography{../references}
+\end{document}
