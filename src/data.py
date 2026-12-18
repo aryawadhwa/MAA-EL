@@ -208,20 +208,20 @@ def generate_synthetic_sequence(
         np.linspace(0.0, 1.0, height), np.linspace(0.0, 1.0, width), indexing="ij"
     )
 
-    # Smooth static background components (wall gradient + sinusoidal lighting)
+    # Smooth static background components (wall gradient + global illumination mode)
     basis_frames = [
-        (0.25 + 0.25 * yy + 0.15 * xx).reshape(-1),
-        (0.15 * np.sin(2.0 * np.pi * xx) * np.cos(np.pi * yy) + 0.15).reshape(-1),
-        (0.12 * np.cos(3.0 * np.pi * yy) + 0.12).reshape(-1),
+        (0.28 + 0.22 * yy + 0.14 * xx).reshape(-1),
+        (0.18 * np.sin(2.0 * np.pi * xx) * np.cos(np.pi * yy) + 0.12).reshape(-1),
+        (0.14 * np.cos(2.0 * np.pi * yy) + 0.10).reshape(-1),
     ]
     while len(basis_frames) < bg_rank:
-        mode = rng.normal(0.0, 0.1, size=height * width)
+        mode = rng.normal(0.0, 0.08, size=height * width)
         basis_frames.append(mode)
 
     U_bg = np.column_stack(basis_frames[:bg_rank])
     coeffs = np.ones((bg_rank, n_frames), dtype=np.float64)
     for r in range(1, bg_rank):
-        coeffs[r, :] = 0.35 * np.sin(np.linspace(0.0, 2.0 * np.pi * r, n_frames) + 0.4 * r)
+        coeffs[r, :] = 0.65 * np.sin(np.linspace(0.0, 2.0 * np.pi * r, n_frames) + 0.4 * r)
 
     X = U_bg @ coeffs
 
@@ -231,27 +231,28 @@ def generate_synthetic_sequence(
         for j in range(extra_rank):
             spatial = np.sin((j + 2) * np.pi * xx) * np.cos((j + 1) * np.pi * yy)
             temporal = np.cos(np.linspace(0.0, (j + 3) * np.pi, n_frames))
-            amp = 0.25 * (tail_decay ** j)
+            amp = 0.22 * (tail_decay ** j)
             X += amp * np.outer(spatial.reshape(-1), temporal)
 
     gt_masks = np.zeros((height * width, n_frames), dtype=bool)
-    box_h = max(3, height // 6)
-    box_w = max(3, width // 7)
+    box_h = max(3, height // 7)
+    box_w = max(3, width // 8)
 
     for t in range(n_frames):
         frame = X[:, t].reshape(height, width)
         fg_mask = np.zeros((height, width), dtype=bool)
 
-        # Primary moving object translating horizontally
-        cx = int(round((width - box_w) * (t / max(1, n_frames - 1))))
-        cy = max(1, height // 3)
+        # Primary object moving diagonally across the frame so no single row stays occupied
+        frac = t / max(1, n_frames - 1)
+        cx = int(round((width - box_w) * frac))
+        cy = int(round((height - box_h) * (0.15 + 0.70 * frac)))
         fg_mask[cy : min(height, cy + box_h), cx : min(width, cx + box_w)] = True
 
-        # Secondary smaller object translating diagonally in middle frames
+        # Secondary smaller object moving on the opposite diagonal
         if n_frames >= 10:
             r2 = max(2, box_h // 2)
-            cy2 = int(round((height - r2) * (0.15 + 0.65 * (t / max(1, n_frames - 1)))))
-            cx2 = int(round((width - r2) * (0.85 - 0.70 * (t / max(1, n_frames - 1)))))
+            cy2 = int(round((height - r2) * (0.80 - 0.65 * frac)))
+            cx2 = int(round((width - r2) * (0.85 - 0.70 * frac)))
             fg_mask[cy2 : min(height, cy2 + r2), cx2 : min(width, cx2 + r2)] = True
 
         frame[fg_mask] += fg_intensity

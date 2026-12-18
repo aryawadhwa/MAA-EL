@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.08,
+        default=0.10,
         help="Foreground residual threshold on [0, 1] pixel scale.",
     )
     parser.add_argument("--seed", type=int, default=42, help="Fixed random seed.")

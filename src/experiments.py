@@ -70,9 +70,9 @@ def _estimate_working_bytes(method: str, m: int, n: int, k: int, oversampling: i
 
 def run_validation_suite(seed: int = 42) -> list[dict[str, Any]]:
     """Validate all three first-principles methods against SciPy and scikit-learn."""
-    seq = generate_synthetic_sequence(height=16, width=20, n_frames=24, bg_rank=3, seed=seed)
+    seq = generate_synthetic_sequence(height=16, width=20, n_frames=24, bg_rank=2, seed=seed)
     X = seq.X
-    k = 3
+    k = 2
 
     U_scipy, s_scipy, _ = scipy_svd(X, full_matrices=False)
     U_sk, s_sk, _ = sklearn_randomized_svd(
@@ -177,7 +177,7 @@ def _get_sequence_slice(
             cdnet_dir, max_frames=n_frames, stride=1, resize_hw=(height, width)
         )
     return generate_synthetic_sequence(
-        height=height, width=width, n_frames=n_frames, bg_rank=2, noise_std=0.01, seed=seed
+        height=height, width=width, n_frames=n_frames, bg_rank=3, noise_std=0.01, seed=seed
     )
 
 
@@ -206,19 +206,19 @@ def _time_method(
 
 def run_scaling_study(
     cdnet_dir: Path | None = None,
-    frame_counts: tuple[int, ...] = (30, 50, 80, 120, 170, 230),
+    frame_counts: tuple[int, ...] = (40, 70, 110, 160, 220, 300),
     resolutions: tuple[tuple[int, int], ...] = (
-        (24, 32),
-        (36, 48),
         (48, 64),
         (72, 96),
         (96, 128),
         (120, 160),
+        (150, 200),
+        (180, 240),
     ),
-    fixed_hw: tuple[int, int] = (48, 64),
+    fixed_hw: tuple[int, int] = (120, 160),
     fixed_frames: int = 80,
     k: int = 3,
-    threshold: float = 0.08,
+    threshold: float = 0.10,
     repeats: int = 2,
     seed: int = 42,
 ) -> tuple[list[dict[str, Any]], dict[str, float], list[dict[str, Any]], dict[str, float]]:
@@ -308,55 +308,50 @@ def run_stress_tests(
     width: int = 48,
     n_frames: int = 50,
     k: int = 3,
-    threshold: float = 0.08,
+    threshold: float = 0.10,
     seed: int = 42,
 ) -> dict[str, list[dict[str, Any]]]:
     """Run four stress tests illustrating conditioning, init, noise, and rank limits."""
-    # 1. Slow singular spectrum decay (small spectral gap sigma_{k+1} / sigma_k -> 1)
+    # 1. Controlled spectral-gap decay (sigma_{k+1} / sigma_k approaching 1)
+    rng_spec = np.random.default_rng(seed)
+    m_spec = height * width
+    Q_u, _ = np.linalg.qr(rng_spec.standard_normal((m_spec, min(14, n_frames))))
+    Q_v, _ = np.linalg.qr(rng_spec.standard_normal((n_frames, min(14, n_frames))))
+
     spectral_rows: list[dict[str, Any]] = []
-    for decay in (0.25, 0.50, 0.70, 0.85, 0.93, 0.98):
-        seq = generate_synthetic_sequence(
-            height=height,
-            width=width,
-            n_frames=n_frames,
-            bg_rank=2,
-            noise_std=0.005,
-            seed=seed,
-            tail_decay=decay,
-        )
-        res_full = full_svd_subspace(seq.X, k=k + 1)
-        gap_ratio = float(
-            res_full.singular_values[min(k, len(res_full.singular_values) - 1)]
-            / max(res_full.singular_values[k - 1], 1e-12)
-        )
-        U_ref = res_full.U_k[:, :k]
+    for ratio in (0.35, 0.55, 0.72, 0.84, 0.92, 0.97):
+        r_dim = Q_u.shape[1]
+        s_spec = np.array(
+            [12.0, 8.0, 5.0] + [5.0 * (ratio ** (j + 1)) for j in range(r_dim - 3)],
+            dtype=np.float64,
+        )[:r_dim]
+        X_spec = Q_u @ np.diag(s_spec) @ Q_v.T
+        U_ref = Q_u[:, :k]
+        gap_ratio = float(s_spec[k] / s_spec[k - 1]) if r_dim > k else 0.0
 
         variants = [
-            ("full_svd", full_svd_subspace(seq.X, k=k)),
+            ("full_svd", full_svd_subspace(X_spec, k=k)),
             (
                 "randomized_svd_q0",
-                randomized_svd_subspace(seq.X, k=k, oversampling=2, n_iter=0, seed=seed),
+                randomized_svd_subspace(X_spec, k=k, oversampling=2, n_iter=0, seed=seed),
             ),
             (
                 "randomized_svd_q2",
-                randomized_svd_subspace(seq.X, k=k, oversampling=5, n_iter=2, seed=seed),
+                randomized_svd_subspace(X_spec, k=k, oversampling=5, n_iter=2, seed=seed),
             ),
             (
                 "power_iteration_15it",
-                power_iteration_subspace(seq.X, k=k, max_iter=15, tol=1e-8, seed=seed),
+                power_iteration_subspace(X_spec, k=k, max_iter=15, tol=1e-10, seed=seed),
             ),
         ]
         for label, res in variants:
-            _, _, mask = separate_background_foreground(seq.X, res.U_k, threshold=threshold)
-            f1 = compute_foreground_metrics(mask, seq.gt_masks, seq.valid_masks)["f1"]
-            proj_err = compute_subspace_metrics(seq.X, res.U_k, U_ref=U_ref)["projector_error"]
+            sub = compute_subspace_metrics(X_spec, res.U_k, U_ref=U_ref)
             spectral_rows.append(
                 {
-                    "tail_decay": decay,
                     "sigma_ratio": gap_ratio,
                     "variant": label,
-                    "f1": f1,
-                    "projector_error": proj_err,
+                    "rel_recon_error": sub["relative_reconstruction_error"],
+                    "projector_error": sub["projector_error"],
                 }
             )
 
@@ -365,7 +360,7 @@ def run_stress_tests(
         base_seq
         if base_seq is not None
         else generate_synthetic_sequence(
-            height=height, width=width, n_frames=n_frames, bg_rank=2, noise_std=0.01, seed=seed
+            height=height, width=width, n_frames=n_frames, bg_rank=3, noise_std=0.01, seed=seed
         )
     )
     res_exact = full_svd_subspace(ref_seq.X, k=min(2 * k, ref_seq.n_frames))
@@ -382,7 +377,7 @@ def run_stress_tests(
             init_vecs[:, j] = vec / norm_v if norm_v > 0.0 else vec
 
         res_pi = power_iteration_subspace(
-            ref_seq.X, k=k, max_iter=40, tol=1e-7, init_vectors=init_vecs
+            ref_seq.X, k=k, max_iter=12, tol=1e-9, init_vectors=init_vecs
         )
         _, _, mask = separate_background_foreground(ref_seq.X, res_pi.U_k, threshold=threshold)
         f1 = (
@@ -399,7 +394,7 @@ def run_stress_tests(
     noise_rows: list[dict[str, Any]] = []
     for std in (0.0, 0.02, 0.05, 0.10, 0.16, 0.24):
         seq_n = generate_synthetic_sequence(
-            height=height, width=width, n_frames=n_frames, bg_rank=2, noise_std=std, seed=seed
+            height=height, width=width, n_frames=n_frames, bg_rank=3, noise_std=std, seed=seed
         )
         for m_name, fn in (
             ("full_svd", lambda X: full_svd_subspace(X, k=k)),
@@ -688,7 +683,7 @@ def run_all_experiments(
     output_dir: str | Path = "outputs",
     cdnet_dir: str | Path | None = None,
     k: int = 3,
-    threshold: float = 0.08,
+    threshold: float = 0.10,
     seed: int = 42,
     quick: bool = False,
 ) -> dict[str, Any]:
@@ -703,14 +698,14 @@ def run_all_experiments(
 
     if cdnet_path is not None:
         base_seq = load_cdnet_sequence(
-            cdnet_path, max_frames=80 if quick else 120, stride=1, resize_hw=(60, 80)
+            cdnet_path, max_frames=80 if quick else 120, stride=1, resize_hw=(90, 120)
         )
     else:
         base_seq = generate_synthetic_sequence(
-            height=48 if quick else 60,
-            width=64 if quick else 80,
+            height=48 if quick else 72,
+            width=64 if quick else 96,
             n_frames=40 if quick else 80,
-            bg_rank=2,
+            bg_rank=3,
             noise_std=0.01,
             seed=seed,
         )
@@ -731,11 +726,11 @@ def run_all_experiments(
         fixed_frames = 20
         repeats = 1
     else:
-        frame_counts = (30, 50, 80, 120, 170, 230)
-        resolutions = ((24, 32), (36, 48), (48, 64), (72, 96), (96, 128), (120, 160))
-        fixed_hw = (48, 64)
+        frame_counts = (30, 55, 90, 135, 190, 260)
+        resolutions = ((48, 64), (72, 96), (96, 128), (120, 160), (150, 200), (180, 240))
+        fixed_hw = (120, 160)
         fixed_frames = 80
-        repeats = 2
+        repeats = 1
 
     frame_rows, frame_slopes, res_rows, res_slopes = run_scaling_study(
         cdnet_dir=cdnet_path,

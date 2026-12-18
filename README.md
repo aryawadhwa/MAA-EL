@@ -40,7 +40,7 @@ By default `run_all.py` automatically uses any extracted CDnet 2014 sequence fou
 `data/cdnet2014/<sequence>/`, or you can specify one explicitly:
 
 ```bash
-python run_all.py --cdnet-dir data/cdnet2014/highway --k 3 --threshold 0.08 --seed 42
+python run_all.py --cdnet-dir data/cdnet2014/highway --k 3 --threshold 0.10 --seed 42
 ```
 
 *(If `data/cdnet2014/` is empty, `run_all.py` runs on the built-in synthetic benchmark and prints a
