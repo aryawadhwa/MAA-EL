@@ -72,14 +72,11 @@ python -m src.demo --video data/videos/corridor.mp4 --method randomized_svd --k 
 pytest -v
 ```
 
-## LaTeX Deliverables (`latex/`)
+## Submission Documents
 
-Structural `.tex` templates (compile on Overleaf or locally with `pdflatex` + `bibtex`):
-- `latex/progress_note/main.tex` — Review 1 progress note (2–3 pages)
-- `latex/progress_note/slides.tex` — Review 1 Beamer deck (8–10 slides)
-- `latex/report/main.tex` — Review 2 final report (10–15 pages)
-- `latex/report/slides.tex` — Review 2 Beamer deck (12–15 slides)
-- `latex/contribution_statement.tex` — Signed 1-page team contribution statement
+Team members write the submission documents in LaTeX and Beamer. See
+[`AGENTS.md`](AGENTS.md) for the deliverables and AI-use policy, and
+[`latex/references.bib`](latex/references.bib) for the existing bibliography.
 
 ## Repository Layout
 
@@ -92,7 +89,8 @@ src/
   experiments.py   # Validation, scaling sweeps, stress tests, CSV/TeX/PNG generation
   demo.py          # Live side-by-side background/foreground demo
 tests/             # Unit and validation tests against SciPy & scikit-learn
-latex/             # Structural LaTeX & Beamer skeletons
+latex/             # Bibliography
 run_all.py         # Single-command experiment & figure/table generator
+AGENTS.md          # Project requirements and AI-use policy
 AI_USE_LOG.md      # Mandatory AI-use tracking table
 ```
