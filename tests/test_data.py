@@ -9,6 +9,8 @@ import pytest
 from src.data import (
     generate_synthetic_sequence,
     load_cdnet_sequence,
+    load_ground_truth,
+    load_sequence,
     load_video_file,
 )
 from src.metrics import compute_foreground_metrics, compute_subspace_metrics
@@ -65,6 +67,15 @@ def test_load_cdnet_sequence_respects_temporal_roi_and_label_masks(tmp_path):
     assert not valid_frame0[0, 3]
     assert valid_frame0[0, 1]
     assert valid_frame0[2, 2]
+
+    matrix, shape = load_sequence(seq_dir, size=(4, 4), start=1, end=2)
+    moving, valid = load_ground_truth(seq_dir, (4, 4), 1, 2, return_valid=True)
+    assert shape == (4, 4)
+    assert matrix.dtype == np.float32
+    assert matrix.shape == (16, 1)
+    np.testing.assert_array_equal(matrix[:, 0], seq.X[:, 0] * 255)
+    np.testing.assert_array_equal(moving, gt_frame0[None])
+    np.testing.assert_array_equal(valid, valid_frame0[None])
 
 
 def test_load_cdnet_sequence_resizes_masks_with_nearest_neighbor(tmp_path):

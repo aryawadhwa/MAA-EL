@@ -51,8 +51,11 @@ def load_cdnet_sequence(
     stride: int = 1,
     resize_hw: tuple[int, int] | None = None,
     use_temporal_roi: bool = True,
+    *,
+    start: int | None = None,
+    end: int | None = None,
 ) -> VideoSequence:
-    """Load a CDnet 2014 sequence directory into column-stacked matrix ``X``."""
+    """Load column-stacked frames within the inclusive bounds and temporal ROI."""
     if stride <= 0:
         raise ValueError(f"stride must be positive, got {stride}.")
     if max_frames is not None and max_frames <= 0:
@@ -65,7 +68,8 @@ def load_cdnet_sequence(
         raise FileNotFoundError(f"Missing CDnet input directory: {input_dir}")
 
     input_files = sorted(
-        p for p in input_dir.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
+        (p for p in input_dir.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}),
+        key=lambda p: (_extract_frame_index(p), p.name),
     )
     if not input_files:
         raise ValueError(f"No frame images found in {input_dir}")
@@ -86,6 +90,8 @@ def load_cdnet_sequence(
     selected_pairs: list[tuple[Path, Path | None]] = []
     for in_path in input_files:
         idx = _extract_frame_index(in_path)
+        if (start is not None and idx < start) or (end is not None and idx > end):
+            continue
         if t_start is not None and (idx < t_start or idx > t_end):
             continue
         gt_path = gt_by_idx.get(idx)
@@ -135,6 +141,37 @@ def load_cdnet_sequence(
         valid_masks=valid_masks,
         source=f"cdnet2014:{root.name}",
     )
+
+
+def load_sequence(
+    path: str | Path,
+    size: tuple[int, int] = (160, 120),
+    start: int | None = None,
+    end: int | None = None,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """Return byte-scale float32 M (pixels, frames) and (height, width)."""
+    width, height = size
+    sequence = load_cdnet_sequence(path, resize_hw=(height, width), start=start, end=end)
+    matrix = (sequence.X * 255.0).astype(np.float32, order="F")
+    return matrix, (sequence.height, sequence.width)
+
+
+def load_ground_truth(
+    path: str | Path,
+    size: tuple[int, int] = (160, 120),
+    start: int | None = None,
+    end: int | None = None,
+    *,
+    return_valid: bool = False,
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    """Return Boolean masks (frames, height, width), with validity if requested."""
+    width, height = size
+    sequence = load_cdnet_sequence(path, resize_hw=(height, width), start=start, end=end)
+    if sequence.gt_masks is None or sequence.valid_masks is None:
+        raise FileNotFoundError(f"No ground-truth masks for the selected frames in {path}")
+    shape = (sequence.n_frames, sequence.height, sequence.width)
+    moving = sequence.gt_masks.T.reshape(shape)
+    return (moving, sequence.valid_masks.T.reshape(shape)) if return_valid else moving
 
 
 def load_video_file(

@@ -27,6 +27,16 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Check a CDnet sequence
+
+```bash
+python check_sequence.py data/cdnet2014/highway --start 470 --end 471
+```
+
+The shape check accepts any extracted sequence folder. It selects the intersection
+of the inclusive frame range and the sequence's temporal ROI. Omit either bound
+to use the corresponding edge of the ROI or available frames.
+
 ## One-Command Reproduction
 
 Run all validation checks, method comparisons, log–log scaling sweeps (frame count and resolution),
