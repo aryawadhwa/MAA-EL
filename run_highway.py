@@ -4,7 +4,7 @@ import numpy as np
 
 folder = "data/raw/CDnet14/baseline/highway/input"
 
-M = load_sequence(folder, start=470, end=569)
+M = load_sequence(folder, start=470, end=769)
 
 print("Matrix shape:", M.shape)
 
@@ -35,3 +35,21 @@ Image.fromarray(
 Image.fromarray(
     np.clip(foreground, 0, 255).astype(np.uint8)
 ).save("results/foreground.png")
+
+frames = []
+
+for i in range(F.shape[1]):
+    foreground = np.abs(F[:, i]).reshape(120, 160)
+    foreground = np.clip(foreground, 0, 255)
+    foreground = foreground.astype(np.uint8)
+
+    img = Image.fromarray(foreground)
+    frames.append(img)
+
+frames[0].save(
+    "results/foreground.gif",
+    save_all=True,
+    append_images=frames[1:],
+    duration=40,
+    loop=0
+)
