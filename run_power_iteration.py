@@ -22,8 +22,8 @@ print("Matrix shape:", M.shape)
 
 # Perform power iteration
 k = 2
-max_iter = 100
-tol = 1e-6
+max_iter = 500
+tol = 1e-4
 seed = 42
 
 B, F = power_iteration(M, k, max_iter=max_iter, tol=tol, seed=seed)

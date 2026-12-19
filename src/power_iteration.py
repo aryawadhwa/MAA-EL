@@ -22,14 +22,19 @@ import numpy as np
 def power_iteration_subspace(
     M: np.ndarray,
     k: int,
-    max_iter: int = 100,
-    tol: float = 1e-6,
+    max_iter: int = 500,
+    tol: float = 1e-4,
     seed: int = 42,
-) -> np.ndarray:
+    return_sweeps: bool = False,
+):
     """Estimate the top-k left singular subspace U_k of M.
 
     Repeats  Q <- qr(M @ qr(M.T @ Q))  until Q stops changing
     or max_iter sweeps are done.
+
+    Choice of tol: the video matrix is float32, whose rounding error keeps the
+    measured change from going much below about 1e-5 (it never reached 1e-6 on
+    the Highway video). So tol = 1e-4 is a value float32 can actually reach.
 
     Args:
         M: Data matrix of shape (m, n). Columns are flattened frames.
@@ -37,9 +42,12 @@ def power_iteration_subspace(
         max_iter: Maximum number of sweeps (at least 1).
         tol: Stop when the change in the subspace is below this value.
         seed: Random seed for the starting matrix (for reproducibility).
+        return_sweeps: If True, also return how many sweeps were done.
 
     Returns:
         U_k of shape (m, k) with orthonormal columns (U_k.T @ U_k = I).
+        If return_sweeps is True: (U_k, sweeps), where sweeps == max_iter
+        means the loop stopped at the limit before reaching tol.
     """
     # ---------- Input validation ----------
     M = np.asarray(M)
@@ -66,7 +74,9 @@ def power_iteration_subspace(
     Q, _ = np.linalg.qr(Q)
 
     # ---------- Step 3: repeat the power step ----------
+    sweeps = 0
     for _ in range(max_iter):
+        sweeps += 1
         Q_old = Q
 
         # Multiply by M^T: (n, m) @ (m, k) -> (n, k). Then orthonormalise.
@@ -86,14 +96,16 @@ def power_iteration_subspace(
         if change < tol:
             break
 
+    if return_sweeps:
+        return Q, sweeps
     return Q
 
 
 def power_iteration(
     M: np.ndarray,
     k: int,
-    max_iter: int = 100,
-    tol: float = 1e-6,
+    max_iter: int = 500,
+    tol: float = 1e-4,
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Split M into a low-rank background and a foreground residual.

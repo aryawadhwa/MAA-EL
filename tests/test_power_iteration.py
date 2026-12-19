@@ -112,3 +112,25 @@ def test_invalid_inputs_raise():
     bad[0, 0] = np.nan
     with pytest.raises(ValueError):
         power_iteration_subspace(bad, k=2)
+
+
+def test_sweeps_are_reported_and_stop_early():
+    M = make_low_rank_matrix(60, 30, rank=5)
+    U_k, sweeps = power_iteration_subspace(M, k=2, return_sweeps=True)
+    assert U_k.shape == (60, 2)
+    # Clear gaps between singular values, so it should stop well before the limit
+    assert 1 <= sweeps < 500
+
+
+def test_max_iter_is_respected():
+    M = make_low_rank_matrix(60, 30, rank=5)
+    _, sweeps = power_iteration_subspace(M, k=2, max_iter=3, tol=0.0, return_sweeps=True)
+    assert sweeps == 3
+
+
+def test_default_tol_is_reached_with_float32():
+    # float32 rounding stops the change from reaching very small tolerances,
+    # so the default tol must still be reachable for float32 data like the video.
+    M = make_low_rank_matrix(60, 30, rank=5).astype(np.float32)
+    _, sweeps = power_iteration_subspace(M, k=3, return_sweeps=True)
+    assert sweeps < 500
