@@ -3,7 +3,12 @@
 Every use of an AI tool must be logged here and submitted at both Review 1 and Review 2.
 All team members must read, test, and be able to explain every line of code, derivation, and plot.
 
-| Date | Member | Tool | What Was Asked | What Was Kept |
-| :--- | :--- | :--- | :--- | :--- |
-| 2026-12-18 | _Fill member name_ | Gemini (Antigravity) | Initial repository scaffolding, first-principles NumPy linear algebra (`householder_qr`, `golub_kahan_svd`), subspace methods, CDnet/video loaders, scaling/stress-test pipeline, live demo, and structural LaTeX skeletons | Reviewed, tested via `pytest`, and verified line-by-line by the team *(update with exact files kept/modified)* |
-| | | | | |
+| Date       | Member | Tool                 | What Was Asked                                                                                                                                                                                                                  | What Was Kept                                                                                                      |
+| :--------- | :----- | :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------- |
+| 2026-12-18 | Arya   | Gemini (Antigravity) | Initial repository scaffolding, first-principles NumPy linear algebra (`householder_qr`, `golub_kahan_svd`), subspace methods, CDnet/video loaders, scaling/stress-test pipeline, live demo, and structural LaTeX skeletons | Reviewed, tested via `pytest`, and verified line-by-line by the team *(update with exact files kept/modified)* |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Set up the local project, inspect the CDnet archive, and suggest frame and mask loaders with a shape check | Local setup and extracted data. The loader and shape-check features were later integrated into the upstream loader. |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Reconcile the local CDnet setup with GitHub and push the integration | Frame-range selection, the shape-check script, the loader regression check, and ignore rules in commit `9bdf968`. |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Match the local project folder to GitHub's main branch | Local checkout of `origin/main`, with a backup of replaced files and the local dataset retained. |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Remove submission scaffolds and publish the project instructions | Removed the existing submission scaffolds and old implementation plan, updated the README, and added `AGENTS.md` in commit `826e9e3`. |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Explain what each repository file does and log this conversation's AI use | File walkthrough in chat and these AI-use log entries. |
+| 2026-12-19 | Dilraj | ChatGPT (Codex) | Remove AI-assisted implementation and test code so the team can write it by hand | Removed the existing implementation, entry points, and tests from the local working tree. Kept the empty SVD file, project documentation, data, and this log. |

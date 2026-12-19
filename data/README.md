@@ -18,12 +18,9 @@ data/cdnet2014/highway/
   temporalROI.txt  (optional)
 ```
 
-Only `input/` and `groundtruth/` inside the downloaded sequence are needed.
+Keep any supplied ROI files alongside `input/` and `groundtruth/`.
+The locally extracted baseline sequences are under `data/raw/CDnet14/baseline/`.
 
 ## 2. Campus Corridor Phone Video (Live Demo / Qualitative Check)
 
-Place any `.mp4` or `.mov` file under `data/videos/` (git-ignored) and run:
-
-```bash
-python -m src.demo --video data/videos/corridor.mp4 --method randomized_svd --k 3
-```
+Place any `.mp4` or `.mov` file under `data/videos/` (git-ignored).
