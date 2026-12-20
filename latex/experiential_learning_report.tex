@@ -1,0 +1,395 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+% ---------- Notation (edit once, use everywhere) ----------
+\newcommand{\M}{\mathbf{M}}   % data matrix (pixels x frames)
+\newcommand{\Lm}{\mathbf{L}}  % low-rank background
+\newcommand{\Fm}{\mathbf{F}}  % residual / foreground
+\newcommand{\U}{\mathbf{U}}
+\newcommand{\Sig}{\boldsymbol{\Sigma}}
+\newcommand{\V}{\mathbf{V}}
+\newcommand{\Uk}{\mathbf{U}_k}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\rank}{rank}
+
+% ---------- Theorem environments ----------
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{definition}{Definition}
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small AI255TBC: Mathematical Algorithms for AI}
+\fancyhead[R]{\small Background Removal via Low-Rank Subspace Projection}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setstretch{1.1}
+
+\begin{document}
+
+% =====================================================
+%                      TITLE PAGE
+% =====================================================
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+
+  {\large RV College of Engineering\par}
+  {\normalsize Department of Computer Science and Engineering (AI \& ML)\par}
+
+  \vspace{1.5cm}
+
+  {\Large \textbf{Experiential Learning Report}\par}
+  \vspace{0.4cm}
+  {\large Mathematical Algorithms for AI (AI255TBC)\par}
+  {\normalsize Semester V\par}
+
+  \vspace{1.8cm}
+
+  \rule{\linewidth}{0.6pt}\\[0.4cm]
+  {\LARGE \textbf{Background Removal in Surveillance Video\\[0.2cm]
+  via Low-Rank Subspace Projection}\par}
+  \vspace{0.2cm}
+  {\large Full SVD vs.\ Randomized SVD vs.\ Power Iteration\par}
+  \rule{\linewidth}{0.6pt}
+
+  \vspace{1.5cm}
+
+  {\large \textbf{Submitted by}\par}
+  \vspace{0.4cm}
+  \begin{tabular}{llc}
+    \toprule
+    \textbf{Name} & \textbf{USN} \\
+    \midrule
+    Arya Wadhwa  & 1RV24CI023  \\
+    Dilraj Singh & 1RV24CI032  \\
+    Dia Arora    & 1RV24CI031  \\
+    Aarush Garg  & 1RV24CI003  \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1.5cm}
+
+  {\large \textbf{Under the guidance of}\par}
+  {\normalsize Dr.\ Arulalan Rajan\par}
+
+  \vfill
+\end{titlepage}
+
+% =====================================================
+%                 FRONT MATTER (roman numerals)
+% =====================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% ---------- Abstract ----------
+\begin{abstract}
+\noindent
+Background removal is an important technique in video surveillance that helps in detecting moving objects by separating them from the static background. In surveillance videos, the background usually remains the same across most frames, while objects such as people and vehicles change their positions over time. This project uses the concept of low-rank matrix approximation to separate the background and foreground of a video. Three mathematical methods, namely Full Singular Value Decomposition (SVD), Randomized SVD, and Power Iteration, are implemented and compared. A total of 300 video frames are converted into grayscale images and resized to $160 \times 120$ pixels. Each frame is converted into a column vector, and all the frames are combined to form a single matrix of size $19200 \times 300$. The background is estimated using the top-$k$ components of the matrix and is then subtracted from the original matrix to obtain the foreground containing moving objects.
+
+The performance of the three methods is evaluated by comparing the predicted foreground with the actual ground truth images using precision, recall, and F1-score across rank values $k \in \{2, 5, 10, 20, 30\}$ to study how the number of selected components affects background removal accuracy. The experimental results show that Full SVD and Power Iteration jointly achieve the highest F1-score of $0.6655$ (precision $= 0.5951$, recall $= 0.7547$) at rank $k = 2$, with Power Iteration converging in $39$ sweeps and matching Full SVD's accuracy across all tested ranks, whereas Randomized SVD peaks at $k = 10$ with an F1-score of $0.5477$. Increasing the rank beyond $k = 2$ for Full SVD and Power Iteration causes foreground motion to be absorbed into the background model, reducing recall and overall F1-score. The study also examines the trade-offs among the three algorithms in terms of accuracy, computational complexity, and efficiency, demonstrating the practical application of linear algebra concepts such as matrix decomposition, singular values, and low-rank approximation to identify an effective method and rank value that balances accuracy and computational cost.
+\end{abstract}
+\newpage
+
+% ---------- Contribution / declaration (optional, edit or remove) ----------
+% \section*{Declaration}
+% ...
+% \newpage
+
+% ---------- Contents ----------
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+% =====================================================
+%                   MAIN MATTER (arabic)
+% =====================================================
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ---------- 1. Introduction ----------
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Motivation}
+
+\subsection{Problem Statement}
+Given a surveillance video sequence, the goal is to separate the static background from moving foreground objects by stacking the video frames as columns of a matrix. Because the background remains mostly unchanged across frames, it lies in a low-rank subspace, while moving objects appear in the residual. This project implements and compares three methods for projecting the video matrix onto its top-$k$ singular subspace: Full SVD, Randomized SVD, and Power Iteration. The methods are evaluated on the CDnet 2014 dataset by comparing foreground detection accuracy (F1 score) and runtime as the rank and frame count grow.
+
+\subsection{Objectives and Contributions}
+
+\subsection{Report Organisation}
+
+% ---------- 2. Problem Formulation ----------
+\section{Problem Formulation}
+\label{sec:formulation}
+
+\subsection{Video as a Matrix}
+A surveillance video is a sequence of images (frames) captured over time. To apply linear algebra methods, we convert the video into a single 2D matrix $\M$.
+
+We take $n = 300$ consecutive frames (frames 470 to 769). Each frame is first converted to grayscale and resized to $160 \times 120$ pixels. This gives $m = 160 \times 120 = 19{,}200$ pixels per frame. Each 2D frame is then flattened into a single column vector $\mathbf{f}_j \in \R^{19200}$, and all $n$ column vectors are stacked side by side to form the data matrix $\M$:
+\[
+\M =
+\begin{bmatrix}
+\vert & \vert & & \vert \\
+\mathbf{f}_1 & \mathbf{f}_2 & \cdots & \mathbf{f}_n \\
+\vert & \vert & & \vert
+\end{bmatrix}
+\in \R^{19200 \times 300}.
+\]
+Here, each \textbf{column} represents one complete video frame, and each \textbf{row} tracks the brightness of a single pixel location across all 300 frames.
+
+\subsection{Low-Rank Background Model}
+In a fixed camera surveillance video, the static background (such as the road, trees, and buildings) stays almost the same in every frame. Because the columns of the background are nearly identical to one another, the background can be represented by a \textbf{low-rank matrix} $\Lm$.
+
+Moving objects (such as cars) only occupy a small part of each frame and change position over time. Therefore, we split the video matrix $\M$ into two parts:
+\[
+\M = \Lm + \Fm,
+\]
+where $\Lm$ is the low-rank background estimate and $\Fm = \M - \Lm$ is the residual matrix containing the moving foreground objects.
+
+\subsection{Foreground Mask and Evaluation Metric}
+Since $\Fm$ contains real valued pixel differences (both positive and negative), we convert it into a binary foreground mask by applying a simple threshold $\tau = 25$:
+\[
+\text{Mask}_{i,j} =
+\begin{cases}
+255 & \text{if } |\Fm_{i,j}| > 25 \quad (\text{foreground}), \\
+0   & \text{otherwise} \quad (\text{background}).
+\end{cases}
+\]
+We compare this predicted mask against the CDnet 2014 ground truth masks. In CDnet 2014, pixels labelled $255$ are moving objects (positive), pixels labelled $0$ (static background) or $50$ (hard shadow) are negative, and pixels labelled $85$ (outside region of interest) or $170$ (unknown motion) are ignored. Using the valid pixels across all 300 frames, we count True Positives (TP), False Positives (FP), and False Negatives (FN), and compute:
+\[
+\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \qquad
+\text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad
+\text{F1} = \frac{2 \cdot \text{TP}}{2 \cdot \text{TP} + \text{FP} + \text{FN}}.
+\]
+
+% ---------- 3. Mathematical Background ----------
+\section{Mathematical Background}
+\label{sec:background}
+
+\subsection{Rank and Singular Value Decomposition}
+The \textbf{rank} of a matrix is the number of linearly independent columns (or rows) it contains. A completely static background video would have rank $1$ because every frame is identical. In real videos, small lighting changes or swaying trees make the background approximately low-rank (for example, rank $k = 2$).
+
+\textbf{Singular Value Decomposition (SVD)} is a fundamental matrix factorization that breaks any matrix $\M \in \R^{m \times n}$ (with $m \ge n$) into three matrices:
+\[
+\M = \U \Sig \V^T,
+\]
+where:
+\begin{itemize}
+  \item $\U \in \R^{m \times n}$ contains the \textbf{left singular vectors} as its columns. These columns are the \textbf{orthonormal eigenvectors} of $\M\M^T$, meaning every column has length $1$ and is perpendicular to every other column ($\U^T \U = \mathbf{I}$). In our video problem, each column of $\U$ can be viewed as a ``basis image'' (a background pattern).
+  \item $\Sig \in \R^{n \times n}$ is a \textbf{diagonal matrix} whose diagonal entries $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_n \ge 0$ are called the \textbf{singular values}. Each singular value is the \textbf{square root of the corresponding eigenvalue} of $\M\M^T$ (and $\M^T\M$), i.e., $\sigma_i = \sqrt{\lambda_i}$. Larger singular values capture more energy (important patterns) from the video.
+  \item $\V \in \R^{n \times n}$ contains the \textbf{right singular vectors} as its columns, which are the \textbf{orthonormal eigenvectors} of $\M^T\M$ ($\V^T \V = \mathbf{I}$). They describe how much of each basis image appears in each frame over time.
+\end{itemize}
+
+\subsection{Best Rank-$k$ Approximation}
+Because the singular values in $\Sig$ are ordered from largest to smallest, the first $k$ components capture the strongest, most consistent patterns across all frames, namely the static background. By the Eckart Young Mirsky theorem, keeping only the top $k$ singular values and their corresponding vectors gives the mathematically best rank-$k$ approximation to $\M$:
+\[
+\Lm = \U_k \Sig_k \V_k^T = \sum_{i=1}^{k} \sigma_i \mathbf{u}_i \mathbf{v}_i^T,
+\]
+where $\U_k \in \R^{m \times k}$ holds the first $k$ columns of $\U$, $\Sig_k \in \R^{k \times k}$ is the diagonal matrix of the top $k$ singular values, and $\V_k^T \in \R^{k \times n}$ holds the first $k$ rows of $\V^T$.
+
+\subsection{Projection onto the Top-$k$ Subspace}
+
+\subsection{Subspace Angles and Error Measures}
+
+% ---------- 4. Methods and Derivations ----------
+\section{Methods and Derivations}
+\label{sec:methods}
+
+\subsection{Method 1: Full SVD}
+\subsubsection{Derivation}
+Full SVD computes the exact singular value decomposition of the entire video matrix $\M \in \R^{m \times n}$ using the economy (thin) form:
+\[
+\M = \U \Sig \V^T, \qquad \U \in \R^{m \times n}, \quad \Sig \in \R^{n \times n}, \quad \V^T \in \R^{n \times n}.
+\]
+Even though we only want a rank-$k$ background (such as $k = 2$), Full SVD first computes all $n = 300$ singular values and singular vectors. We then truncate the matrices by keeping only the top $k$ components:
+\[
+\U_k = \U[:, 1{:}k], \qquad \Sig_k = \text{diag}(\sigma_1, \dots, \sigma_k), \qquad \V_k^T = \V^T[1{:}k, :].
+\]
+Finally, the background matrix is reconstructed as $\Lm = \U_k \Sig_k \V_k^T$, and the moving foreground is obtained by simple subtraction: $\Fm = \M - \Lm$. Because Full SVD finds the exact top-$k$ singular vectors without any approximation or randomness, it serves as our accuracy baseline.
+
+\subsubsection{Algorithm}
+\begin{algorithm}[H]
+\caption{Background Removal via Full SVD}
+\label{alg:full_svd}
+\begin{algorithmic}[1]
+\Require Video matrix $\M \in \R^{m \times n}$ ($m \ge n$), target rank $k$
+\Ensure Low-rank background $\Lm$, foreground residual $\Fm$
+\State Compute economy SVD: $\U, \Sig, \V^T \gets \text{SVD}(\M)$
+\State Truncate to top $k$ components: $\U_k \gets \U[:, 1{:}k]$, $\Sig_k \gets \text{diag}(\sigma_1, \dots, \sigma_k)$, $\V_k^T \gets \V^T[1{:}k, :]$
+\State Reconstruct background: $\Lm \gets \U_k \Sig_k \V_k^T$
+\State Compute foreground: $\Fm \gets \M - \Lm$
+\State \Return $\Lm, \Fm$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Time and Memory Complexity}
+For a tall matrix $\M \in \R^{m \times n}$ with $m \gg n$ (in our case, $m = 19{,}200$ pixels and $n = 300$ frames):
+\begin{itemize}
+  \item \textbf{Time Complexity:} Computing the economy SVD takes $O(mn^2)$ operations. Notice that the cost grows quadratically with the number of frames $n$ and does not decrease when $k$ is small, because all $n$ components are computed before truncation.
+  \item \textbf{Memory Complexity:} Storing $\M$, $\U$, $\V^T$, $\Lm$, and $\Fm$ requires $O(mn + n^2) = O(mn)$ memory.
+\end{itemize}
+
+\subsection{Method 2: Randomized SVD}
+\subsubsection{Derivation}
+\subsubsection{Algorithm}
+\subsubsection{Time and Memory Complexity}
+
+\subsection{Method 3: Power Iteration}
+\subsubsection{Derivation}
+\subsubsection{Algorithm}
+\subsubsection{Time and Memory Complexity}
+
+\subsection{Summary of Theoretical Costs}
+
+% ---------- 5. Implementation and Experimental Setup ----------
+\section{Implementation and Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset}
+We evaluate our methods on the highway surveillance video sequence from the CDnet 2014 dataset. We use $300$ consecutive frames (from frame $470$ to frame $769$), along with their corresponding pixel level ground truth masks.
+
+\subsection{Preprocessing}
+Each input JPEG frame is converted to 8-bit grayscale and resized to $160 \times 120$ pixels using bilinear interpolation. Each resized frame is stored as a 32-bit floating point array, flattened into a vector of length $19{,}200$, and stacked as a column of $\M \in \R^{19200 \times 300}$. Ground truth PNG masks are resized using nearest neighbor interpolation so that the exact CDnet label values ($0, 50, 85, 170, 255$) remain unchanged.
+
+\subsection{Implementation Details}
+Full SVD is implemented using the standard economy SVD routine in Python (NumPy). The top $k$ columns of $\U$, top $k$ singular values, and top $k$ rows of $\V^T$ are multiplied to form $\Lm$, and $\Fm = \M - \Lm$ is thresholded at $\tau = 25$ to produce the binary foreground mask.
+
+\subsection{Evaluation Protocol}
+We evaluate two aspects:
+\begin{enumerate}
+  \item \textbf{Accuracy vs.\ Rank $k$:} We run Full SVD across ranks $k \in \{2, 5, 10, 20, 30\}$ on all 300 frames and compute overall Precision, Recall, and F1 score.
+  \item \textbf{Runtime Scaling:} We fix $k = 2$ and measure execution time for $n \in \{50, 100, 150, 200, 300\}$ frames. For each size, we run one untimed warm up call followed by $5$ timed runs using a high precision timer, reporting the median, minimum, and maximum runtime, as well as the fitted log-log slope.
+\end{enumerate}
+
+\subsection{Reproducibility}
+
+% ---------- 6. Results ----------
+\section{Results}
+\label{sec:results}
+
+\subsection{Accuracy Comparison}
+Table~\ref{tab:full_svd_acc} shows the accuracy of Full SVD across different rank values $k$ on the 300-frame highway sequence (threshold $\tau = 25$).
+
+\begin{table}[H]
+\centering
+\caption{Full SVD foreground detection accuracy across ranks $k$ (300 frames, $\tau = 25$).}
+\label{tab:full_svd_acc}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Rank $k$} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+\midrule
+2  & 0.5951 & 0.7547 & \textbf{0.6655} \\
+5  & 0.5369 & 0.6558 & 0.5904 \\
+10 & 0.5648 & 0.5154 & 0.5390 \\
+20 & 0.6484 & 0.2941 & 0.4047 \\
+30 & 0.6778 & 0.1700 & 0.2718 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Full SVD achieves its best F1-score of \textbf{0.6655} at $k = 2$ (precision $= 0.5951$, recall $= 0.7547$). As $k$ increases from $2$ to $30$, recall drops sharply from $0.7547$ down to $0.1700$, pulling the F1-score down to $0.2718$. This happens because higher ranks give the background model $\Lm$ too much flexibility, causing it to absorb moving cars into the background instead of leaving them in the foreground.
+
+\subsection{Timing and Complexity Analysis}
+Table~\ref{tab:full_svd_time} presents the runtime of Full SVD as the number of frames $n$ increases from $50$ to $300$ at fixed rank $k = 2$.
+
+\begin{table}[H]
+\centering
+\caption{Full SVD runtime scaling with number of frames $n$ ($m = 19{,}200$ pixels, $k = 2$, 5 runs).}
+\label{tab:full_svd_time}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Frames ($n$)} & \textbf{Median (s)} & \textbf{Min (s)} & \textbf{Max (s)} \\
+\midrule
+50  & 0.0494 & 0.0490 & 0.0573 \\
+100 & 0.1627 & 0.1460 & 0.1747 \\
+150 & 0.2538 & 0.2467 & 0.2580 \\
+200 & 0.3038 & 0.2969 & 0.3080 \\
+300 & 0.4820 & 0.4712 & 0.5041 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As the number of frames grows by $6\times$ (from $50$ to $300$), Full SVD's median runtime increases nearly $10\times$ (from $0.0494\text{ s}$ to $0.4820\text{ s}$), giving a fitted log-log slope of \textbf{1.246}. Compared to Randomized SVD ($0.0205\text{ s}$ at $300$ frames, slope $0.691$) and Power Iteration ($0.1866\text{ s}$ at $300$ frames, slope $1.054$), Full SVD is the slowest method. This confirms our theoretical analysis: Full SVD pays the full $O(mn^2)$ cost to compute all $n$ singular vectors even though we only keep the top $k = 2$.
+
+\subsection{Qualitative Results}
+
+% ---------- 7. Stress Tests and Failure Analysis ----------
+\section{Stress Tests and Failure Analysis}
+\label{sec:stress}
+
+\subsection{Effect of the Rank $k$}
+
+\subsection{Noise and Illumination Changes}
+
+\subsection{Randomized SVD Parameters}
+
+\subsection{Power Iteration Convergence}
+
+\subsection{Failure Case and Mathematical Explanation}
+
+% ---------- 8. Discussion and Recommendation ----------
+\section{Discussion and Recommendation}
+\label{sec:discussion}
+
+\subsection{Why the Best Method Wins}
+
+\subsection{Where the Methods Break}
+
+\subsection{Recommendation}
+
+\subsection{Limitations and Future Work}
+
+% ---------- 9. Conclusion ----------
+\section{Conclusion}
+\label{sec:conclusion}
+
+% =====================================================
+%                      REFERENCES
+% =====================================================
+\newpage
+\addcontentsline{toc}{section}{References}
+\bibliographystyle{plain}
+\bibliography{refs}
+
+% =====================================================
+%                      APPENDICES
+% =====================================================
+\appendix
+
+\section{Additional Derivations}
+\label{app:derivations}
+
+\section{Additional Figures and Tables}
+\label{app:figures}
+
+\section{AI-Use Log Summary}
+\label{app:ailog}
+
+\section{Contribution Statement}
+\label{app:contrib}
+
+\end{document}
