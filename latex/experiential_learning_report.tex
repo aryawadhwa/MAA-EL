@@ -15,7 +15,7 @@
 \usepackage{setspace}
 \usepackage[hidelinks]{hyperref}
 
-\graphicspath{{figures/}}
+\graphicspath{{figures/}{../results/}}
 
 % ---------- Notation (edit once, use everywhere) ----------
 \newcommand{\M}{\mathbf{M}}   % data matrix (pixels x frames)
@@ -255,8 +255,48 @@ For a tall matrix $\M \in \R^{m \times n}$ with $m \gg n$ (in our case, $m = 19{
 
 \subsection{Method 2: Randomized SVD}
 \subsubsection{Derivation}
+Full SVD computes all $n$ singular triplets even when only the top $k \ll n$ components are needed. Randomized SVD~\cite{halko2011finding} avoids this cost by combining random Gaussian sketching, reduced QR factorization, orthonormal bases, and low-rank subspace projection (Syllabus Unit~I concepts) to approximate the dominant column space of $\M \in \R^{m \times n}$ directly.
+
+First, we draw a random Gaussian test matrix $\boldsymbol{\Omega} \in \R^{n \times k}$ whose entries are independent standard normal variables, and form the sketch
+\[
+\mathbf{Y} = \M \boldsymbol{\Omega} \in \R^{m \times k}.
+\]
+Each column of $\mathbf{Y}$ is a random linear combination of the $n$ video frames. Because the static background accounts for the largest singular values of $\M$, these random combinations naturally align with the dominant background directions.
+
+Next, we compute the reduced QR factorization $\mathbf{Y} = \mathbf{Q}\mathbf{R}$, where $\mathbf{Q} \in \R^{m \times k}$ has orthonormal columns ($\mathbf{Q}^T \mathbf{Q} = \mathbf{I}_k$) spanning the approximate column space of $\M$, so that $\M \approx \mathbf{Q}\mathbf{Q}^T\M$. We then project $\M$ onto this $k$-dimensional subspace to obtain a much smaller matrix
+\[
+\mathbf{B} = \mathbf{Q}^T \M \in \R^{k \times n},
+\]
+and compute the economy SVD of $\mathbf{B} = \tilde{\U}\Sig\V^T$. Lifting the left singular vectors back to pixel space yields $\Uk = \mathbf{Q}\tilde{\U}[:, 1{:}k] \in \R^{m \times k}$. Finally, we project $\M$ onto the span of $\Uk$ to reconstruct the low-rank background and extract the moving foreground residual:
+\[
+\Lm = \Uk(\Uk^T \M), \qquad \Fm = \M - \Lm.
+\]
+
 \subsubsection{Algorithm}
+\begin{algorithm}[H]
+\caption{Background Removal via Randomized SVD}
+\label{alg:random_svd}
+\begin{algorithmic}[1]
+\Require Video matrix $\M \in \R^{m \times n}$, target rank $k$, seed
+\Ensure Low-rank background $\Lm$, foreground residual $\Fm$
+\State Draw standard Gaussian matrix $\boldsymbol{\Omega} \in \R^{n \times k}$ using seed
+\State Form random sketch: $\mathbf{Y} \gets \M \boldsymbol{\Omega}$
+\State Compute reduced QR factorization: $\mathbf{Q}, \mathbf{R} \gets \text{QR}(\mathbf{Y})$
+\State Project onto $k$-dimensional subspace: $\mathbf{B} \gets \mathbf{Q}^T \M$
+\State Compute economy SVD of small matrix: $\tilde{\U}, \Sig, \V^T \gets \text{SVD}(\mathbf{B})$
+\State Lift left singular vectors: $\Uk \gets \mathbf{Q}\tilde{\U}[:, 1{:}k]$
+\State Reconstruct background: $\Lm \gets \Uk(\Uk^T \M)$
+\State Compute foreground: $\Fm \gets \M - \Lm$
+\State \Return $\Lm, \Fm$
+\end{algorithmic}
+\end{algorithm}
+
 \subsubsection{Time and Memory Complexity}
+For $\M \in \R^{m \times n}$ with $k \ll n \le m$:
+\begin{itemize}
+  \item \textbf{Time Complexity:} Forming the sketch $\mathbf{Y} = \M\boldsymbol{\Omega}$ takes $O(mnk)$, the reduced QR factorization of $\mathbf{Y}$ takes $O(mk^2)$, computing $\mathbf{B} = \mathbf{Q}^T\M$ takes $O(mnk)$, the small SVD of $\mathbf{B} \in \R^{k \times n}$ takes $O(nk^2)$, and the final projection $\Lm = \Uk(\Uk^T\M)$ takes $O(mnk)$. Overall, the runtime is $O(mnk)$---linear in the number of frames $n$ when $m$ and $k$ are fixed.
+  \item \textbf{Memory Complexity:} Storing $\M$, $\mathbf{Y}/\mathbf{Q} \in \R^{m \times k}$, $\mathbf{B} \in \R^{k \times n}$, $\Lm$, and $\Fm$ requires $O(mn + (m + n)k) = O(mn)$ memory.
+\end{itemize}
 
 \subsection{Method 3: Power Iteration}
 \subsubsection{Derivation}
@@ -277,6 +317,8 @@ Each input JPEG frame is converted to 8-bit grayscale and resized to $160 \times
 
 \subsection{Implementation Details}
 Full SVD is implemented using the standard economy SVD routine in Python (NumPy). The top $k$ columns of $\U$, top $k$ singular values, and top $k$ rows of $\V^T$ are multiplied to form $\Lm$, and $\Fm = \M - \Lm$ is thresholded at $\tau = 25$ to produce the binary foreground mask.
+
+Randomized SVD (\texttt{src/random\_svd.py}) is implemented in NumPy using \texttt{np.random.default\_rng(seed)} to generate the Gaussian test matrix $\boldsymbol{\Omega}$ cast to \texttt{M.dtype}, \texttt{np.linalg.qr(..., mode="reduced")} to obtain the orthonormal basis $\mathbf{Q}$, and \texttt{np.linalg.svd} on the small $k \times n$ matrix $\mathbf{B} = \mathbf{Q}^T \M$. After lifting $\Uk = \mathbf{Q}\tilde{\U}[:, 1{:}k]$, the background is reconstructed via the subspace projection $\Lm = \Uk(\Uk^T \M)$ and thresholded identically at $\tau = 25$.
 
 \subsection{Evaluation Protocol}
 We evaluate two aspects:
@@ -313,6 +355,25 @@ Table~\ref{tab:full_svd_acc} shows the accuracy of Full SVD across different ran
 
 Full SVD achieves its best F1-score of \textbf{0.6655} at $k = 2$ (precision $= 0.5951$, recall $= 0.7547$). As $k$ increases from $2$ to $30$, recall drops sharply from $0.7547$ down to $0.1700$, pulling the F1-score down to $0.2718$. This happens because higher ranks give the background model $\Lm$ too much flexibility, causing it to absorb moving cars into the background instead of leaving them in the foreground.
 
+\begin{table}[H]
+\centering
+\caption{Randomized SVD foreground detection accuracy across ranks $k$ (300 frames, $\tau = 25$, \texttt{seed = 42}).}
+\label{tab:random_svd_acc}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Rank $k$} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+\midrule
+2  & 0.1654 & 0.7947 & 0.2739 \\
+5  & 0.4205 & 0.7498 & 0.5388 \\
+10 & 0.4724 & 0.6516 & \textbf{0.5477} \\
+20 & 0.4800 & 0.4821 & 0.4811 \\
+30 & 0.5339 & 0.3634 & 0.4325 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Unlike Full SVD, Randomized SVD starts with a low F1-score of $0.2739$ at $k = 2$ because a $2$-column random Gaussian sketch without oversampling or power iterations picks up moving-car energy, introducing background leakage that lowers precision to $0.1654$. Increasing $k$ to $10$ provides enough random directions to capture the static background cleanly, pushing precision to $0.4724$ and yielding the peak F1-score of \textbf{0.5477}. Beyond $k = 10$, the same overfitting effect sets in: recall falls from $0.6516$ to $0.3634$ by $k = 30$, reducing the F1-score to $0.4325$.
+
 \subsection{Timing and Complexity Analysis}
 Table~\ref{tab:full_svd_time} presents the runtime of Full SVD as the number of frames $n$ increases from $50$ to $300$ at fixed rank $k = 2$.
 
@@ -335,6 +396,25 @@ Table~\ref{tab:full_svd_time} presents the runtime of Full SVD as the number of 
 
 As the number of frames grows by $6\times$ (from $50$ to $300$), Full SVD's median runtime increases nearly $10\times$ (from $0.0494\text{ s}$ to $0.4820\text{ s}$), giving a fitted log-log slope of \textbf{1.246}. Compared to Randomized SVD ($0.0205\text{ s}$ at $300$ frames, slope $0.691$) and Power Iteration ($0.1866\text{ s}$ at $300$ frames, slope $1.054$), Full SVD is the slowest method. This confirms our theoretical analysis: Full SVD pays the full $O(mn^2)$ cost to compute all $n$ singular vectors even though we only keep the top $k = 2$.
 
+\begin{table}[H]
+\centering
+\caption{Randomized SVD runtime scaling with number of frames $n$ ($m = 19{,}200$ pixels, $k = 2$, 5 runs).}
+\label{tab:random_svd_time}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Frames ($n$)} & \textbf{Median (s)} & \textbf{Min (s)} & \textbf{Max (s)} \\
+\midrule
+50  & 0.0013 & 0.0013 & 0.0016 \\
+100 & 0.0021 & 0.0021 & 0.0023 \\
+150 & 0.0032 & 0.0032 & 0.0036 \\
+200 & 0.0046 & 0.0041 & 0.0048 \\
+300 & 0.0091 & 0.0085 & 0.0111 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Randomized SVD completes in $0.0091\text{ s}$ at $n = 300$, scaling from $0.0013\text{ s}$ at $n = 50$ with a fitted log--log slope of \textbf{1.060}. This closely matches the theoretical $O(mnk)$ complexity, which predicts linear scaling (slope $1.0$) with the number of frames $n$ when $m$ and $k$ are held fixed.
+
 \subsection{Qualitative Results}
 
 % ---------- 7. Stress Tests and Failure Analysis ----------
@@ -346,6 +426,28 @@ As the number of frames grows by $6\times$ (from $50$ to $300$), Full SVD's medi
 \subsection{Noise and Illumination Changes}
 
 \subsection{Randomized SVD Parameters}
+Our implementation in \texttt{src/random\_svd.py} uses the minimal single-pass sketch with no oversampling ($p = 0$) and no subspace power iterations ($q = 0$). To evaluate the sensitivity of this baseline to randomness, we ran a seed sweep across five seeds (\texttt{seed} $\in \{0, 1, 7, 42, 99\}$) at $k = 2$ and $k = 10$; the results are summarized in Table~\ref{tab:rsvd_seed_sweep}.
+
+\begin{table}[H]
+\centering
+\caption{Seed sensitivity of Randomized SVD ($p = 0, q = 0$) at $k = 2$ and $k = 10$ (300 frames, $\tau = 25$).}
+\label{tab:rsvd_seed_sweep}
+\begin{tabular}{ccccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{$k = 2$}} & \multicolumn{3}{c}{\textbf{$k = 10$}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Seed} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+\midrule
+0  & 0.3753 & 0.7914 & 0.5092 & 0.5036 & 0.6728 & 0.5760 \\
+1  & 0.2824 & 0.7821 & 0.4149 & 0.4636 & 0.6390 & 0.5373 \\
+7  & 0.5699 & 0.7831 & \textbf{0.6597} & 0.5503 & 0.6771 & \textbf{0.6072} \\
+42 & 0.1654 & 0.7947 & 0.2739 & 0.4724 & 0.6516 & 0.5477 \\
+99 & 0.1365 & 0.7738 & 0.2320 & 0.4560 & 0.6557 & 0.5379 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $k = 2$, performance varies widely across seeds: F1-score spans from $0.2320$ (\texttt{seed = 99}) to $0.6597$ (\texttt{seed = 7}, nearly matching Full SVD's $0.6655$), driven almost entirely by precision ($0.1365$ to $0.5699$) while recall remains stable around $0.78$. With $p = 0$ and $q = 0$, the sketch $\mathbf{Y} = \M\boldsymbol{\Omega} \in \R^{m \times 2}$ has no extra columns to buffer against random misalignment with the top-2 singular subspace, allowing tail singular values from moving vehicles to leak into $\mathbf{Q}$. At $k = 10$, the wider sketch stabilizes the subspace estimate and narrows the F1 range to $0.5373$--$0.6072$. As shown by Halko et al.~\cite{halko2011finding}, adding modest oversampling ($p \approx 5$--$10$) and $q = 1$--$2$ power iterations ($\mathbf{Y} = (\M\M^T)^q \M\boldsymbol{\Omega}$) suppresses tail singular values by $(\sigma_{k+1}/\sigma_k)^{2q}$, eliminating seed variance at $k = 2$ at the cost of $2q$ additional matrix--matrix products.
 
 \subsection{Power Iteration Convergence}
 
@@ -373,7 +475,7 @@ As the number of frames grows by $6\times$ (from $50$ to $300$), Full SVD's medi
 \newpage
 \addcontentsline{toc}{section}{References}
 \bibliographystyle{plain}
-\bibliography{refs}
+\bibliography{references}
 
 % =====================================================
 %                      APPENDICES
