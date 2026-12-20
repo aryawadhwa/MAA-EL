@@ -105,33 +105,50 @@
   \note{\textbf{Speaker 1 (Dilraj).} Ask the audience to think of one pixel on the road. Its row records that one location as the video plays. Most frames show the road at that point, while a few show the car. We have built M from the video. The next slide shows how Full SVD uses M to estimate L.}
 \end{frame}
 
-\begin{frame}{Full SVD}
+\begin{frame}{Full SVD and the rank-$k$ background}
   \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.51\textwidth}
-      \textbf{Compute the full decomposition}
+    \begin{column}{0.53\textwidth}
+      \textbf{Keep the first $k$ terms}
+      {\small
       \[
-        \M=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{T}.
+        \begin{aligned}
+          \M &= \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{T}
+              = {\textstyle\sum_{i=1}^{n}}\sigma_i\mathbf{u}_i\mathbf{v}_i^{T},\\[0.7ex]
+          \Lm &= \Uk\boldsymbol{\Sigma}_k\mathbf{V}_k^T
+               = {\textstyle\sum_{i=1}^{k}}\sigma_i\mathbf{u}_i\mathbf{v}_i^T.
+        \end{aligned}
       \]
-      \begin{itemize}
-        \item $\mathbf{U}$ contains image patterns.
-        \item $\boldsymbol{\Sigma}$ ranks them by strength.
-        \item $\mathbf{V}^{T}$ gives their weights across frames.
-      \end{itemize}
+      \begin{tabular}{@{}cl@{}}
+        $\mathbf{u}_i$ & Image pattern \\
+        $\sigma_i$ & Strength of that pattern \\
+        $\mathbf{v}_i^T$ & How much it appears in each frame \\
+        $\boldsymbol{\Sigma}$ & Singular values, largest to smallest \\
+      \end{tabular}\par}
     \end{column}
-    \begin{column}{0.44\textwidth}
-      \textbf{Keep the strongest $k$ patterns}
-      \[
-        \Lm=\Uk\boldsymbol{\Sigma}_{k}\mathbf{V}_{k}^{T},
-        \qquad \Fm=\M-\Lm.
-      \]
-      Full SVD computes all 300 components first. We then use the strongest $k$ to build $\Lm$, the background estimate.
+    \begin{column}{0.42\textwidth}
+      \textbf{Matrix sizes at rank 2}
+      \smallskip
+
+      {\small\setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          Factor & Full SVD & Keep $k=2$ \\
+          \midrule
+          $\mathbf{U}$ & $19{,}200\times300$ & $19{,}200\times2$ \\
+          $\boldsymbol{\Sigma}$ & $300\times300$ & $2\times2$ \\
+          $\mathbf{V}^{T}$ & $300\times300$ & $2\times300$ \\
+          \bottomrule
+        \end{tabular}\par}
+      \medskip
+
+      {\small $\Lm$ is $19{,}200\times300$, the same size as $\M$.\par}
     \end{column}
   \end{columns}
-  \vspace{2ex}
+  \smallskip
   \begin{block}{From the background estimate to the mask}
-    The baseline labels a pixel as foreground if its absolute difference from the background exceeds 25 grayscale levels. Otherwise, it is background.
+    \small Subtract the background to get $\Fm=\M-\Lm$. The baseline marks a pixel as foreground if $|F_{ij}|>25$ grayscale levels.
   \end{block}
-  \note{\textbf{Speaker 1 (Dilraj).} At rank two, keep the two strongest patterns after the full decomposition and use them to build the background L. Then compare a pixel in the original frame with the corresponding pixel in L. If the estimate is 120 and the observed value is 117, the absolute difference is 3, so that pixel stays background. If the observed value is 80, the difference is 40, so it is marked as foreground. The cutoff of 25 applies to the difference. We use Full SVD as our accuracy baseline. Hand off with: ``Our next method starts by making the problem smaller.''}
+  \note{\textbf{Speaker 1 (Dilraj).} Read the sum as adding one weighted image pattern at a time. The singular values are sorted largest first, so at rank two we keep the first two columns of U, their two singular values, and the first two rows of V transpose. Point to the sizes. The inner dimension 2 is the number of patterns. The outer dimensions stay the number of pixels and frames. Subtract this background from the original matrix. If the estimate is 120 and the observed value is 80, the absolute difference is 40, so the pixel is marked as foreground. Full SVD computes all 300 components before truncation. Hand off with: ``Our next method starts by making the problem smaller.''}
 \end{frame}
 
 % Speaker 2: slides 5--7.
