@@ -227,52 +227,86 @@
 % Speaker 3: slides 8--10.
 \section{Power Iteration}
 
-\begin{frame}{How Power Iteration finds the strongest patterns}
-  Start with $k$ random directions. One sweep multiplies by $\M^T$ and then by $\M$.
+\begin{frame}{Power Iteration: initialise and perform one sweep}
+  \small
+  \textbf{Initialise}
   \[
-    \mathbf{Z}=\qrfactor(\M^T\Qm),\qquad
-    \mathbf{Q}_{\mathrm{new}}=\qrfactor(\M\mathbf{Z}).
+    \underbrace{\Qm_{\mathrm{old}}}_{19{,}200\times k}
+    \quad\text{= random matrix with $k$ columns}
   \]
-  \vspace{1ex}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.46\textwidth}
-      \textbf{Keep directions independent}
-      \medskip
-
-      QR after each multiplication keeps the $k$ directions perpendicular and of length one.
-    \end{column}
-    \begin{column}{0.47\textwidth}
-      \textbf{Strengthen the main patterns}
-      \medskip
-
-      Each sweep favors patterns with larger singular values. The two products avoid forming $\M\M^T$.
-    \end{column}
-  \end{columns}
-  \note{\textbf{Speaker 3.} Start from two directions at rank two. The two multiplications together have the effect of applying M times M transpose, favoring each direction in proportion to the square of its singular value. Here qr means the basis returned by QR. Without QR, both directions could become dominated by the strongest pattern.}
+  \vspace{-1.0ex}
+  \textbf{One sweep}
+  \[
+    \underbrace{\mathbf{Z}}_{300\times k}
+    =
+    \qrfactor\!\left(
+      \underbrace{\M^T}_{300\times19{,}200}
+      \underbrace{\Qm_{\mathrm{old}}}_{19{,}200\times k}
+    \right)
+  \]
+  \vspace{-1.2ex}
+  \[
+    \underbrace{\Qm_{\mathrm{new}}}_{19{,}200\times k}
+    =
+    \qrfactor\!\left(
+      \underbrace{\M}_{19{,}200\times300}
+      \underbrace{\mathbf{Z}}_{300\times k}
+    \right)
+  \]
+  \vspace{-0.8ex}
+  \begin{itemize}
+    \setlength\itemsep{0.25ex}
+    \item QR keeps the columns orthonormal: perpendicular to one another and of length one.
+    \item The two multiplications apply the effect of $\M\M^T$ without forming that large matrix.
+  \end{itemize}
+  \note{\textbf{Speaker 3.} M is 19,200 by 300 because each column is one flattened frame. Start with a random Q containing k columns. First multiply M transpose, which is 300 by 19,200, by Q. The result is 300 by k; QR gives Z. Then multiply M by Z. The result is 19,200 by k; QR gives the new Q. QR keeps the k directions orthonormal so they do not collapse onto the same direction.}
 \end{frame}
 
-\begin{frame}{When Power Iteration stops}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.48\textwidth}
-      \textbf{Stopping rule}
-      \begin{itemize}
-        \item Stop when the estimated subspace changes by less than $10^{-4}$.
-        \item Cap the run at 500 sweeps.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.46\textwidth}
-      \textbf{Use the final directions}
-      \[
-        \Lm=\Qm(\Qm^T\M),\qquad \Fm=\M-\Lm.
-      \]
-      The baseline rank-2 run on frames 470--769 took 39 sweeps.
-    \end{column}
-  \end{columns}
-  \vspace{1.7ex}
-  \begin{block}{Why sweep counts vary}
-    When the patterns on either side of the rank cutoff are similar in strength, the method can take longer to settle.
-  \end{block}
-  \note{\textbf{Speaker 3.} Explain that the algorithm compares the space covered by the old and new directions, so a direction reversing sign does not reset the process. Once the space settles, project the video onto it and subtract.}
+\begin{frame}{Power Iteration: check convergence and reconstruct}
+  \small
+  \textbf{Compare the new subspace with the previous one}
+  \[
+    \underbrace{\mathbf{P}}_{k\times k}
+    =
+    \underbrace{\Qm_{\mathrm{old}}^T}_{k\times19{,}200}
+    \underbrace{\Qm_{\mathrm{new}}}_{19{,}200\times k}
+  \]
+  \vspace{-1.2ex}
+  \[
+    \underbrace{\Delta}_{\text{scalar change}}
+    =
+    \left\|
+      \underbrace{\Qm_{\mathrm{new}}}_{19{,}200\times k}
+      -
+      \underbrace{\Qm_{\mathrm{old}}}_{19{,}200\times k}
+      \underbrace{\mathbf{P}}_{k\times k}
+    \right\|_F
+  \]
+  \vspace{-1.0ex}
+  \begin{itemize}
+    \setlength\itemsep{0.15ex}
+    \item If $\Delta<10^{-4}$, stop; otherwise, repeat the sweep.
+    \item Maximum limit: 500 sweeps, to prevent an indefinite run.
+  \end{itemize}
+  \vspace{-0.5ex}
+  \textbf{Reconstruct the background using the final $\Qm$}
+  \[
+    \underbrace{\Lm}_{19{,}200\times300}
+    =
+    \underbrace{\Qm}_{19{,}200\times k}
+    \left(
+      \underbrace{\Qm^T}_{k\times19{,}200}
+      \underbrace{\M}_{19{,}200\times300}
+    \right)
+  \]
+  \vspace{-1.4ex}
+  \[
+    \underbrace{\Fm}_{19{,}200\times300}
+    =
+    \underbrace{\M}_{19{,}200\times300}-\Lm
+  \]
+  \context{The final $\Qm$ contains the dominant left singular directions; $\Lm$ is the estimated background.}
+  \note{\textbf{Speaker 3.} First calculate P, which measures the alignment between the old and new bases. The convergence expression measures the part of the new basis that is not already represented by the old subspace. If this change is below 10 to the power minus 4, we stop; otherwise, we repeat, up to 500 sweeps. The final Q contains the dominant left singular directions. Project M onto those directions to get L, our low-rank background estimate, and subtract L from M to get the foreground residual F. In the baseline rank-2 run on frames 470--769, the method took 39 sweeps.}
 \end{frame}
 
 \begin{frame}{Limitations of the three methods}
