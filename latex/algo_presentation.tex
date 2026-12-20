@@ -1,0 +1,314 @@
+\documentclass[aspectratio=169,12pt]{beamer}
+
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\graphicspath{{figures/}{latex/figures/}}
+
+\definecolor{ink}{HTML}{172B3A}
+\definecolor{accent}{HTML}{14697A}
+\definecolor{muted}{HTML}{465966}
+\definecolor{paper}{HTML}{F0F6F7}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{block title}{fg=accent,bg=paper}
+\setbeamercolor{block body}{fg=ink,bg=paper}
+\setbeamercolor{footline}{fg=muted,bg=white}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}[circle]
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=3ex,dp=1.8ex,leftskip=9mm,rightskip=9mm]{footline}
+    \usebeamerfont{footline}\insertsectionhead\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}%
+}
+
+% For rehearsal, switch to \setbeameroption{show notes on second screen=right}.
+\setbeameroption{hide notes}
+
+\newcommand{\M}{\mathbf{M}}
+\newcommand{\Lm}{\mathbf{L}}
+\newcommand{\Fm}{\mathbf{F}}
+\newcommand{\Uk}{\mathbf{U}_k}
+\newcommand{\Qm}{\mathbf{Q}}
+\DeclareMathOperator{\qrfactor}{qr}
+\newcommand{\context}[1]{{\small\color{muted}#1\par}}
+
+\title{Background Removal in Surveillance Video}
+\author{Arya Wadhwa, Dilraj Singh, Dia Arora, and Aarush Garg}
+\institute{RV College of Engineering}
+\date{}
+
+\begin{document}
+
+% Speaker 1 (Dilraj): slides 1--4.
+\begin{frame}[plain]
+  \vfill
+  {\small\color{accent}\bfseries RV College of Engineering\par}
+  \vspace{1.5ex}
+  {\huge\bfseries Background Removal\\[0.2ex]in Surveillance Video\par}
+  \vspace{1ex}
+  {\large Full SVD, Randomized SVD, and Power Iteration\par}
+  \vspace{2ex}
+  {\color{accent}\rule{22mm}{0.8pt}\par}
+  \vspace{1.25ex}
+  {\small AI255TBC Mathematical Algorithms for AI\par}
+  \vspace{0.6ex}
+  {\small Arya Wadhwa, Dilraj Singh, Dia Arora, and Aarush Garg\par}
+  {\small Under the guidance of Dr.\ Arulalan Rajan\par}
+  \vfill
+  \note{\textbf{Speaker 1 (Dilraj).} Open with a question: how can we mark moving cars without tracing them by hand in every frame? Introduce the team and say that all three methods use the same video and the same rule for turning the background estimate into a mask.}
+\end{frame}
+
+\section{Introduction and Full SVD}
+
+\begin{frame}{Problem statement}
+  \textbf{What stays the same?}\par
+  A fixed surveillance camera records the same scene. The road, buildings, and trees stay in roughly the same place.
+
+  \bigskip
+  \textbf{What changes?}\par
+  Cars and other moving objects appear in different positions across the frames. Small changes in lighting can also change how the background looks.
+
+  \bigskip
+  \textbf{Our objective}\par
+  Separate moving objects from the background. For each frame, create a mask that shows where those objects are.
+  \note{\textbf{Speaker 1 (Dilraj).} Use the road as a simple example. Its position stays the same, but a car occupies a different part of the image as it moves. Some pixels also change because the lighting changes. Our goal is to estimate the background and mark where the moving objects are in each frame.}
+\end{frame}
+
+\begin{frame}{From video frames to a matrix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \textbf{Prepare the video}
+      \begin{itemize}
+        \item Convert each frame to grayscale and resize it to $160\times120$ pixels.
+        \item Flatten each frame into a column of $\M$.
+        \item $\M$ has $19{,}200$ rows and $300$ columns.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{What the methods estimate}
+      \medskip
+
+      The methods use $\M$ to estimate the background $\Lm$.
+      \[
+        \Fm=\M-\Lm.
+      \]
+      Once $\Lm$ is available, $\Fm$ gives the difference at each pixel.
+    \end{column}
+  \end{columns}
+  \medskip
+  \begin{block}{What one row represents}
+    Each row tracks the same pixel location across all frames. At a point on the road, the value stays similar until a car passes over it.
+  \end{block}
+  \note{\textbf{Speaker 1 (Dilraj).} Ask the audience to think of one pixel on the road. Its row records that one location as the video plays. Most frames show the road at that point, while a few show the car. We have built M from the video. The next slide shows how Full SVD uses M to estimate L.}
+\end{frame}
+
+\begin{frame}{Full SVD}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.51\textwidth}
+      \textbf{Compute the full decomposition}
+      \[
+        \M=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{T}.
+      \]
+      \begin{itemize}
+        \item $\mathbf{U}$ contains image patterns.
+        \item $\boldsymbol{\Sigma}$ ranks them by strength.
+        \item $\mathbf{V}^{T}$ gives their weights across frames.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \textbf{Keep the strongest $k$ patterns}
+      \[
+        \Lm=\Uk\boldsymbol{\Sigma}_{k}\mathbf{V}_{k}^{T},
+        \qquad \Fm=\M-\Lm.
+      \]
+      Full SVD computes all 300 components first. We then use the strongest $k$ to build $\Lm$, the background estimate.
+    \end{column}
+  \end{columns}
+  \vspace{2ex}
+  \begin{block}{From the background estimate to the mask}
+    The baseline labels a pixel as foreground if its absolute difference from the background exceeds 25 grayscale levels. Otherwise, it is background.
+  \end{block}
+  \note{\textbf{Speaker 1 (Dilraj).} At rank two, keep the two strongest patterns after the full decomposition and use them to build the background L. Then compare a pixel in the original frame with the corresponding pixel in L. If the estimate is 120 and the observed value is 117, the absolute difference is 3, so that pixel stays background. If the observed value is 80, the difference is 40, so it is marked as foreground. The cutoff of 25 applies to the difference. We use Full SVD as our accuracy baseline. Hand off with: ``Our next method starts by making the problem smaller.''}
+\end{frame}
+
+% Speaker 2: slides 5--7.
+\section{Randomized SVD}
+
+\begin{frame}{Randomized SVD starts with a smaller matrix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \textbf{Make a random sketch}
+      \[
+        \mathbf{Y}=\M\boldsymbol{\Omega}.
+      \]
+      Each column of $\mathbf{Y}$ is a random mix of the frames. Common patterns can show up in many different mixes.
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \textbf{Matrix sizes at rank 2}
+      \medskip
+
+      \begin{tabular}{@{}lr@{}}
+        \toprule
+        Video $\M$ & $19{,}200\times300$ \\
+        Weights $\boldsymbol{\Omega}$ & $300\times2$ \\
+        Sketch $\mathbf{Y}$ & $19{,}200\times2$ \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \note{\textbf{Speaker 2.} A sketch is a short summary. Here we make two weighted combinations at rank two. The road appears across the video, so it can be represented in those combinations. The seed determines the random weights and lets us repeat an experiment.}
+\end{frame}
+
+\begin{frame}{Randomized SVD reconstructs the background}
+  \begin{enumerate}
+    \item Use QR to turn the sketch into perpendicular directions of length one.
+    \item Project the video into those directions with $\mathbf{B}=\Qm^T\M$.
+    \item Run SVD on $\mathbf{B}$ and map its patterns back to the original image size.
+  \end{enumerate}
+  \vspace{1.3ex}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \textbf{SVD at rank 2}
+      \medskip
+
+      The compressed matrix has 2 rows and 300 columns.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Background and foreground}
+      \[
+        \Lm=\Uk(\Uk^T\M),\qquad \Fm=\M-\Lm.
+      \]
+    \end{column}
+  \end{columns}
+  \note{\textbf{Speaker 2.} Explain that QR keeps the same span and gives us a basis that is easy to project onto. The exact SVD step now happens on a two-by-three-hundred matrix, which helps explain the speed. To map back, multiply the small left singular vectors by Q to obtain U sub k. The final subtraction is the same as in Full SVD.}
+\end{frame}
+
+\begin{frame}{The random seed matters most at low rank}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.63\textwidth}
+      \includegraphics[width=\linewidth]{randomized_seed_sensitivity.png}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \textbf{At rank 2}
+
+      F1 ranged from 0.2320 to 0.6597 across five seeds.
+      \bigskip
+
+      \textbf{At rank 10}
+
+      The score varied less across the same seeds.
+    \end{column}
+  \end{columns}
+  \vspace{0.7ex}
+  \context{Highway frames 470--769, threshold 25.}
+  \note{\textbf{Speaker 2.} Point to seeds 7 and 99 on the rank-2 curve. With only two sketch directions, the random choice can mix in a lot of moving-car detail. The larger sketch has more directions available. Hand off with: ``Power Iteration also starts from random directions. It refines them using the video repeatedly.''}
+\end{frame}
+
+% Speaker 3: slides 8--10.
+\section{Power Iteration}
+
+\begin{frame}{How Power Iteration finds the strongest patterns}
+  Start with $k$ random directions. One sweep multiplies by $\M^T$ and then by $\M$.
+  \[
+    \mathbf{Z}=\qrfactor(\M^T\Qm),\qquad
+    \mathbf{Q}_{\mathrm{new}}=\qrfactor(\M\mathbf{Z}).
+  \]
+  \vspace{1ex}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \textbf{Keep directions independent}
+      \medskip
+
+      QR after each multiplication keeps the $k$ directions perpendicular and of length one.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{Strengthen the main patterns}
+      \medskip
+
+      Each sweep favors patterns with larger singular values. The two products avoid forming $\M\M^T$.
+    \end{column}
+  \end{columns}
+  \note{\textbf{Speaker 3.} Start from two directions at rank two. The two multiplications together have the effect of applying M times M transpose, favoring each direction in proportion to the square of its singular value. Here qr means the basis returned by QR. Without QR, both directions could become dominated by the strongest pattern.}
+\end{frame}
+
+\begin{frame}{When Power Iteration stops}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Stopping rule}
+      \begin{itemize}
+        \item Stop when the estimated subspace changes by less than $10^{-4}$.
+        \item Cap the run at 500 sweeps.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Use the final directions}
+      \[
+        \Lm=\Qm(\Qm^T\M),\qquad \Fm=\M-\Lm.
+      \]
+      The baseline rank-2 run on frames 470--769 took 39 sweeps.
+    \end{column}
+  \end{columns}
+  \vspace{1.7ex}
+  \begin{block}{Why sweep counts vary}
+    When the patterns on either side of the rank cutoff are similar in strength, the method can take longer to settle.
+  \end{block}
+  \note{\textbf{Speaker 3.} Explain that the algorithm compares the space covered by the old and new directions, so a direction reversing sign does not reset the process. Once the space settles, project the video onto it and subtract.}
+\end{frame}
+
+\begin{frame}{Limitations of the three methods}
+  \begin{tabular}{@{}p{0.26\linewidth}p{0.70\linewidth}@{}}
+    \textbf{Full SVD} & \raggedright Computes all components before keeping $k$. This makes it slower as the number of frames grows. \tabularnewline
+    \addlinespace[1.3ex]
+    \textbf{Randomized SVD} & \raggedright The random sketch can miss useful background patterns or pick up motion. F1 varied across seeds, especially at rank 2. \tabularnewline
+    \addlinespace[1.3ex]
+    \textbf{Power Iteration} & \raggedright It can take more sweeps when patterns near the rank cutoff are close in strength, so runtime can vary. \tabularnewline
+  \end{tabular}
+  \par\bigskip
+  \context{For all methods, keeping too many patterns can absorb moving objects into the background.}
+  \note{\textbf{Speaker 3.} Summarize the differences: Full SVD pays for all components, Randomized SVD depends on the sketch, and Power Iteration depends on how fast the estimated directions settle. Using too large a rank can hurt all three because the background can start explaining parts of cars. Hand off to the results speaker to show how those differences appeared in our experiment.}
+\end{frame}
+
+% Speaker 4: slides 11--13.
+\section{Results}
+
+\begin{frame}{What the three methods detect}
+  \context{Highway frame 676, rank 2, threshold 25.}
+  {\centering\includegraphics[width=0.81\linewidth]{highway_frame676.png}\par}
+  \small Across all 300 frames, Full SVD and Power Iteration reach \textbf{0.6655 F1 at rank 2}. Randomized SVD peaks at \textbf{0.5477 at rank 10}.
+  \note{\textbf{Speaker 4.} Walk through the original frame, estimated background, residual, predicted mask, and ground truth. Point out that Full SVD and Power Iteration produce similar masks, while Randomized SVD marks more extra pixels at rank 2. The numbers beside the rows score one frame. The numbers below the figure score all 300 frames. Explain that F1 balances precision and recall.}
+\end{frame}
+
+\begin{frame}{Randomized SVD runs fastest}
+  \context{Rank 2. Median of five timed runs at each size.}
+  \begin{center}
+    \includegraphics[width=0.88\linewidth]{runtime_loglog.png}
+  \end{center}
+  \small\textbf{At 300 frames}\quad Full SVD 0.482 s\quad Randomized SVD 0.021 s\quad Power Iteration 0.187 s
+  \note{\textbf{Speaker 4.} Point to the three lines in the left panel. Lower is faster. The right panel explains why Power Iteration can slow down even when it has fewer frames. At 150 frames it took 59 sweeps, versus 24 at 200 frames. These times came from the same saved benchmark.}
+\end{frame}
+
+\begin{frame}{Tuning improves F1 on later frames}
+  \context{We chose settings using frames 470--769 and checked them on frames 770--1069.}
+  \vspace{1ex}
+  \begin{center}
+    \begin{tabular}{@{}llrr@{}}
+      \toprule
+      Method & Tuned settings & Baseline F1 & Tuned F1 \\
+      \midrule
+      Full SVD & Rank 1, threshold 33 & 0.6407 & 0.7311 \\
+      Randomized SVD & Rank 1, threshold 39, seed 7 & 0.5527 & 0.6222 \\
+      Power Iteration & Rank 1, threshold 33 & 0.6407 & 0.7311 \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{1ex}
+  \begin{block}{Conclusion}
+    Power Iteration gave the same tuned F1 as Full SVD and ran faster in our rank-2 benchmark. Both frame blocks came from the same camera.
+  \end{block}
+  \note{\textbf{Speaker 4.} Explain that we chose settings on the first block and used them on the later block without tuning again. Higher precision outweighed the loss in recall for the tuned Power Iteration run. Close with the trade-off: Power Iteration gave a good accuracy and speed balance here, while Randomized SVD ran fastest. We would test other cameras before adopting the same threshold elsewhere.}
+\end{frame}
+
+\end{document}
