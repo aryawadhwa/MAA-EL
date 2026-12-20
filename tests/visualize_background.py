@@ -13,9 +13,7 @@ M = load_sequence(
 )
 
 # 2. Estimate top-k background subspace and compute background L and residual F
-Q = power_iteration(M, k=2, max_iter=100, tolerance=1e-6, seed=42)
-L = Q @ (Q.T @ M)
-F = M - L
+L, F = power_iteration(M, k=2, max_iter=100, tol=1e-4, seed=42)
 
 # 3. Extract column 49 and reshape from 1D vector (19200,) back to (120, 160)
 col = 49
@@ -26,7 +24,7 @@ reconstructed_bg = np.clip(L[:, col], 0, 255).reshape(height, width)
 abs_residual = np.abs(F[:, col]).reshape(height, width)
 
 # 4. Plot three side-by-side panels
-fig, axes = plt.subplots(1, 3, figsize=(13, 4))
+fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
 axes[0].imshow(original_frame, cmap="gray", vmin=0, vmax=255)
 axes[0].set_title(f"Original Frame (col {col})")
