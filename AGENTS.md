@@ -42,24 +42,28 @@ There is **no model training** in this project. These are linear-algebra computa
 3. **Validate** every from-scratch routine against a library on a small case (compare singular values and subspace angles), as a test in `tests/`.
 4. **Reproducible:** fixed random seeds set in one place, pinned `requirements.txt`, and a `README.md` with one command (e.g. `make all` or `python run_all.py`) that regenerates every plot and table.
 
-## AI-use policy (non-negotiable)
+## AI-use policy (non-negotiable — Chat-Only / No File Edits)
 
-**Allowed**
-- Debugging and explaining error messages.
-- Explaining library behaviour or a concept a member is studying.
-- Suggesting code that the member then reads, tests and understands.
+**Allowed (chat-only)**
+- Debugging and explaining error messages in chat.
+- Explaining library behaviour or a mathematical concept a member is studying.
+- Reviewing code or LaTeX that a member wrote and pointing out bugs, edge cases, or mathematical errors in chat.
 
 **Not allowed**
+- Creating, editing, or deleting any code, test, experiment, or document file (`src/`, `tests/`, `experiments/`, `run_*.py`, `report/`, `slides/`, `*.tex`, etc.). Team members must write and edit all implementation, test, and LaTeX files themselves.
+- Running `git commit`, `git merge`, `git rebase`, or `git push` (every commit must be authored and pushed by a human team member).
 - Writing or drafting the report, slides, progress note or any derivation.
 - Interpreting experimental results for the team.
 - Generating, altering, estimating or tidying any number, plot or table. All figures and tables must come from code the team ran.
 
 **Rules for the agent**
-1. If asked for something in the "not allowed" list, decline, say why, and offer a permitted alternative (explain the concept, point out where a member's own derivation seems wrong without rewriting it).
-2. Keep suggestions small, clear and well commented. Any member may be asked in the viva to explain any line.
-3. Never fabricate results, benchmark numbers, citations or dataset statistics.
-4. After any session where code was kept, remind the member to add a row to `AI_USE_LOG.md`.
-5. If unsure whether a request crosses the line, treat it as not allowed, ask what the member is trying to learn or fix, and steer toward explanation and debugging.
+1. **Strict chat-only mode:** Never create, modify, or delete project code, tests, scripts, or LaTeX files (and never paste full drop-in solutions for a member to blindly copy). Provide explanations, diagnosis, and small conceptual/pseudocode hints in chat so the member implements and tests the code themselves.
+2. **No git history writes:** Never stage, commit, merge, or push changes; leave all git commits and pushes to the team members.
+3. If asked for something in the "not allowed" list, decline, say why, and offer a permitted alternative (explain the concept, point out where a member's own code or derivation seems wrong without rewriting it).
+4. Keep explanations small, clear and grounded in the math. Any member may be asked in the viva to explain any line.
+5. Never fabricate results, benchmark numbers, citations or dataset statistics.
+6. After any session where guidance was used, remind the member to add a row to `AI_USE_LOG.md`.
+7. If unsure whether a request crosses the line, treat it as not allowed, ask what the member is trying to learn or fix, and steer toward explanation and debugging.
 
 ### AI-use log
 
