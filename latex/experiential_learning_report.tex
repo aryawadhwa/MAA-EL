@@ -300,10 +300,85 @@ For $\M \in \R^{m \times n}$ with $k \ll n \le m$:
 
 \subsection{Method 3: Power Iteration}
 \subsubsection{Derivation}
+Let $\mathbf{M}=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$ be the SVD, $\mathbf{M}\in\mathbb{R}^{m\times n}$.
+Then
+\[
+\mathbf{M}\mathbf{M}^T=\mathbf{U}\boldsymbol{\Sigma}^2\mathbf{U}^T ,
+\]
+so $(\mathbf{M}\mathbf{M}^T)^s\mathbf{Q}_0=\mathbf{U}\boldsymbol{\Sigma}^{2s}\mathbf{U}^T\mathbf{Q}_0$: the component along $\mathbf{u}_i$ is multiplied by $\sigma_i^{2s}$.
+
+\paragraph{Power Iteration (\texttt{src/power\_iteration.py}).}
+The routine draws a Gaussian $\mathbf{Q}$ in \texttt{float32}, orthonormalizes it with a reduced QR, and runs the two-product sweep of Algorithm~1 until the subspace change falls below $\text{tol}=10^{-4}$. This tolerance is chosen above the \texttt{float32} noise floor ($\varepsilon\approx1.2\times10^{-7}$, so roundoff in the check is of order $10^{-6}$ for our sizes); a much smaller tol could never be met. The stopping check evaluates $\mathbf{Q}-\mathbf{Q}_{\text{old}}(\mathbf{Q}_{\text{old}}^T\mathbf{Q})$ using only $m\times k$ and $k\times k$ matrices, costing $O(mk^2)$ time and $O(mk)$ memory. Forming $\mathbf{Q}\mathbf{Q}^T$ would need a dense $19200\times19200$ matrix ($\approx1.47$\,GB in \texttt{float32}) and $O(m^2k)$ time.
+
+\paragraph{One sweep without forming $\mathbf{M}\mathbf{M}^T$.}
+Given $\mathbf{Q}\in\mathbb{R}^{m\times k}$ with orthonormal columns:
+\[
+\mathbf{Z}=\mathbf{M}^T\mathbf{Q}=\mathbf{V}\boldsymbol{\Sigma}\mathbf{U}^T\mathbf{Q},\quad
+\mathbf{Z}=\mathbf{Q}_Z\mathbf{R}_Z,\quad
+\mathbf{Y}=\mathbf{M}\mathbf{Q}_Z=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T\mathbf{Q}_Z,\quad
+\mathbf{Y}=\mathbf{Q}_{\text{new}}\mathbf{R}_Y .
+\]
+Since $\mathbf{R}_Z,\mathbf{R}_Y$ are invertible (generically), each QR changes the basis but not the column span, so
+$\operatorname{span}(\mathbf{Q}_{\text{new}})=\operatorname{span}\big(\mathbf{M}\mathbf{M}^T\mathbf{Q}\big)$.
+Each sweep therefore multiplies the $i$-th singular direction by $\sigma_i^2$, and $s$ sweeps give the factor $\sigma_i^{2s}$.
+
+\paragraph{Why QR is needed.}
+The columns of $(\mathbf{M}\mathbf{M}^T)^s\mathbf{Q}_0$ all tend to $\mathbf{u}_1$, because $\sigma_1^{2s}$ dominates every other term. The matrix then has condition number about $(\sigma_1/\sigma_k)^{2s}$, which exceeds $1/\varepsilon_{\text{float32}}\approx 10^{7}$ after few sweeps, so the columns become numerically dependent. QR re-orthonormalization after each product keeps $k$ independent directions (orthogonal/subspace iteration). Column $j$ is forced to be orthogonal to columns $1,\dots,j-1$, so it converges to $\mathbf{u}_j$ (or, at least, the span converges to $\operatorname{span}\{\mathbf{u}_1,\dots,\mathbf{u}_k\}$) instead of collapsing onto $\mathbf{u}_1$.
+
+\paragraph{Convergence rate.}
+For Gaussian $\mathbf{Q}_0$, $\mathbf{U}_k^T\mathbf{Q}_0$ is a $k\times k$ Gaussian matrix, invertible almost surely. Let $\theta_s$ be the largest principal angle between $\operatorname{span}(\mathbf{Q}_s)$ and $\operatorname{span}(\mathbf{U}_k)$. Then
+\[
+\tan\theta_s\;\le\;\Big(\frac{\sigma_{k+1}}{\sigma_k}\Big)^{2s}\tan\theta_0 .
+\]
+The per-sweep contraction factor is $\rho=(\sigma_{k+1}/\sigma_k)^2$: a large gap converges fast, and $\sigma_{k+1}\approx\sigma_k$ converges slowly (Syllabus Unit I: spectral decomposition and the eigenvalue ratio governing power-method convergence, here applied to $\mathbf{M}\mathbf{M}^T$ with eigenvalues $\sigma_i^2$).
+
 \subsubsection{Algorithm}
+\begin{algorithm}[H]
+\caption{Power Iteration (subspace iteration) for low-rank + sparse split}
+\begin{algorithmic}[1]
+\Require $\mathbf{M}\in\mathbb{R}^{m\times n}$, rank $k$, tolerance $\text{tol}=10^{-4}$, max sweeps $s_{\max}$
+\State Draw $\mathbf{Q}\in\mathbb{R}^{m\times k}$ with i.i.d.\ $\mathcal{N}(0,1)$ entries
+\State $\mathbf{Q}\gets \mathrm{QR}(\mathbf{Q})$ \Comment{initial orthonormalization}
+\For{$s=1,\dots,s_{\max}$}
+  \State $\mathbf{Q}_{\text{old}}\gets\mathbf{Q}$
+  \State $\mathbf{Z}\gets\mathbf{M}^T\mathbf{Q}$;\quad $\mathbf{Z}\gets\mathrm{QR}(\mathbf{Z})$
+  \State $\mathbf{Y}\gets\mathbf{M}\mathbf{Z}$;\quad $\mathbf{Q}\gets\mathrm{QR}(\mathbf{Y})$
+  \If{$\|\mathbf{Q}-\mathbf{Q}_{\text{old}}(\mathbf{Q}_{\text{old}}^T\mathbf{Q})\|_F<\text{tol}$} \State \textbf{break} \EndIf
+\EndFor
+\State $\mathbf{U}_k\gets\mathbf{Q}$
+\State $\mathbf{L}\gets\mathbf{U}_k(\mathbf{U}_k^T\mathbf{M})$ \Comment{background}
+\State $\mathbf{F}\gets\mathbf{M}-\mathbf{L}$ \Comment{foreground residual}
+\State \Return $\mathbf{L},\mathbf{F}$
+\end{algorithmic}
+\end{algorithm}
+The stopping quantity equals $\|(\mathbf{I}-\mathbf{Q}_{\text{old}}\mathbf{Q}_{\text{old}}^T)\mathbf{Q}\|_F=\big(\sum_i\sin^2\theta_i\big)^{1/2}$, i.e.\ it measures the change of the \emph{subspace}, not of individual columns (which may flip sign or rotate within the subspace).
 \subsubsection{Time and Memory Complexity}
+Per sweep, $\mathbf{M}^T\mathbf{Q}$ and $\mathbf{M}\mathbf{Z}$ cost $2mnk$ flops each, i.e.\ $O(mnk)$. The two QRs cost $O(nk^2)$ and $O(mk^2)$, i.e.\ $O((m+n)k^2)$. With $s$ sweeps plus the final projection ($O(mnk)$):
+\[
+T_{\text{PI}}=O\big(s\,[\,mnk+(m+n)k^2\,]\big).
+\]
+Memory: $\mathbf{M}$ takes $O(mn)$; $\mathbf{Q},\mathbf{Q}_{\text{old}},\mathbf{Y}$ ($m\times k$) and $\mathbf{Z}$ ($n\times k$) take $O((m+n)k)$; so
+\[
+S_{\text{PI}}=O\big(mn+(m+n)k\big)
+\]
+(plus $\mathbf{L},\mathbf{F}$, which are $O(mn)$ as well).
+
 
 \subsection{Summary of Theoretical Costs}
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+Method & Time & Memory \\
+\midrule
+Full (thin) SVD & $O(mn\min(m,n))$ & $O(mn)$ \\
+Randomized SVD ($\ell=k+p$) & $O(mn\ell)$ (+ $O(q\,mn\ell)$ for $q$ power steps) \textbf{TODO: match your code} & $O(mn+(m+n)\ell)$ \\
+Power Iteration & $O\big(s[\,mnk+(m+n)k^2]\big)$ & $O(mn+(m+n)k)$ \\
+\bottomrule
+\end{tabular}
+\caption{Theoretical costs for $\mathbf{M}\in\mathbb{R}^{m\times n}$, target rank $k$, $s$ sweeps.}
+\end{table}
+Here $m=19200$, $n=\#\text{frames}$ ($\le300$), so Full SVD costs $O(mn^2)$. Power Iteration beats it only when $s\,k\ll n$, and $s$ is data-dependent.
 
 % ---------- 5. Implementation and Experimental Setup ----------
 \section{Implementation and Experimental Setup}
@@ -416,6 +491,72 @@ As the number of frames grows by $6\times$ (from $50$ to $300$), Full SVD's medi
 Randomized SVD completes in $0.0091\text{ s}$ at $n = 300$, scaling from $0.0013\text{ s}$ at $n = 50$ with a fitted log--log slope of \textbf{1.060}. This closely matches the theoretical $O(mnk)$ complexity, which predicts linear scaling (slope $1.0$) with the number of frames $n$ when $m$ and $k$ are held fixed.
 
 \subsection{Qualitative Results}
+Fig.~\ref{fig:qual} shows frame 676 (rank $k=2$, threshold 25), for which Power Iteration reaches F1 $=0.8204$.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{results/power_iteration_frame676.png} % TODO: your filename
+\caption{Frame 676: original frame, recovered background $\mathbf{L}$, residual $\mathbf{F}$, and thresholded foreground mask.}
+\label{fig:qual}
+\end{figure}
+
+\subsection{Power Iteration: Accuracy and Timing}
+\begin{table}[H]
+\centering
+\begin{tabular}{rlccc}
+\toprule
+$k$ & Method & Precision & Recall & F1 \\
+\midrule
+2  & Full SVD & 0.5951 & 0.7547 & 0.6655 \\
+2  & Randomized SVD & 0.1654 & 0.7947 & 0.2739 \\
+2  & Power Iteration (39 sweeps) & 0.5951 & 0.7547 & 0.6655 \\
+5  & Full SVD & 0.5369 & 0.6558 & 0.5904 \\
+5  & Randomized SVD & 0.4205 & 0.7498 & 0.5388 \\
+5  & Power Iteration (127) & 0.5368 & 0.6558 & 0.5904 \\
+10 & Full SVD & 0.5648 & 0.5154 & 0.5390 \\
+10 & Randomized SVD & 0.4724 & 0.6516 & 0.5477 \\
+10 & Power Iteration (62) & 0.5648 & 0.5153 & 0.5389 \\
+20 & Full SVD & 0.6484 & 0.2941 & 0.4047 \\
+20 & Randomized SVD & 0.4800 & 0.4821 & 0.4810 \\
+20 & Power Iteration (55) & 0.6484 & 0.2941 & 0.4047 \\
+30 & Full SVD & 0.6778 & 0.1700 & 0.2718 \\
+30 & Randomized SVD & 0.5339 & 0.3634 & 0.4325 \\
+30 & Power Iteration (203) & 0.6779 & 0.1700 & 0.2718 \\
+\bottomrule
+\end{tabular}
+\caption{Pixel-level accuracy versus $k$ (threshold 25).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{results/f1_vs_k.png}
+\caption{F1 versus rank $k$.}
+\end{figure}
+
+Power Iteration matches Full SVD to within $10^{-4}$ at every $k$, as expected since both recover the same top-$k$ subspace. Randomized SVD is clearly worse at small $k$ (F1 $0.274$ vs.\ $0.666$ at $k=2$), and slightly better than Full SVD only for $k\ge10$ (F1 $0.548$ vs.\ $0.539$ at $k=10$, $0.481$ vs.\ $0.405$ at $k=20$). F1 is best at the smallest $k$ for the exact methods, because a larger $k$ absorbs foreground into the background.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rcccc}
+\toprule
+Frames & Full SVD (s) & Randomized (s) & Power It.\ (s) & PI sweeps \\
+\midrule
+50  & 0.0766 & 0.0081 & 0.0307 & 13 \\
+100 & 0.3069 & 0.0144 & 0.1022 & 21 \\
+150 & 0.4606 & 0.0191 & 0.3201 & 59 \\
+200 & 0.5113 & 0.0256 & 0.1714 & 24 \\
+300 & 0.8217 & 0.0350 & 0.3517 & 39 \\
+\bottomrule
+\end{tabular}
+\caption{Median runtime over repeated runs ($m=19200$; rank $k=$ \textbf{TODO}).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{results/runtime_loglog.png}
+\caption{Runtime versus number of frames (log--log). Fitted slopes: Full SVD $1.281$, Randomized SVD $0.814$, Power Iteration $1.331$.}
+\end{figure}
+
+Power Iteration is $1.4$--$3.3\times$ faster than Full SVD but $4$--$17\times$ slower than Randomized SVD. Its fitted slope ($1.331$) is slightly \emph{above} Full SVD's ($1.281$), so its advantage is not guaranteed to grow with $n$. Its runtime depends on the sweep count $s$, which varies non-monotonically ($13,21,59,24,39$) and explains the irregularities (e.g.\ 150 frames slower than 200).
 
 % ---------- 7. Stress Tests and Failure Analysis ----------
 \section{Stress Tests and Failure Analysis}
@@ -449,9 +590,17 @@ Our implementation in \texttt{src/random\_svd.py} uses the minimal single-pass s
 
 At $k = 2$, performance varies widely across seeds: F1-score spans from $0.2320$ (\texttt{seed = 99}) to $0.6597$ (\texttt{seed = 7}, nearly matching Full SVD's $0.6655$), driven almost entirely by precision ($0.1365$ to $0.5699$) while recall remains stable around $0.78$. With $p = 0$ and $q = 0$, the sketch $\mathbf{Y} = \M\boldsymbol{\Omega} \in \R^{m \times 2}$ has no extra columns to buffer against random misalignment with the top-2 singular subspace, allowing tail singular values from moving vehicles to leak into $\mathbf{Q}$. At $k = 10$, the wider sketch stabilizes the subspace estimate and narrows the F1 range to $0.5373$--$0.6072$. As shown by Halko et al.~\cite{halko2011finding}, adding modest oversampling ($p \approx 5$--$10$) and $q = 1$--$2$ power iterations ($\mathbf{Y} = (\M\M^T)^q \M\boldsymbol{\Omega}$) suppresses tail singular values by $(\sigma_{k+1}/\sigma_k)^{2q}$, eliminating seed variance at $k = 2$ at the cost of $2q$ additional matrix--matrix products.
 
-\subsection{Power Iteration Convergence}
+\subsection{Power Iteration Convergence and Failure Cases}
+\paragraph{Sweeps versus tolerance and gap.}
+The subspace error contracts by about $\rho=(\sigma_{k+1}/\sigma_k)^2$ per sweep, so reaching tolerance from initial error $\delta_0$ takes roughly $s\approx\log(\text{tol}/\delta_0)/\log\rho$ sweeps: it grows only logarithmically as tol shrinks, but blows up as $\rho\to1$. The observed sweep counts ($39,127,62,55,203$ for $k=2,5,10,20,30$) vary by over $5\times$ and do not grow monotonically with $k$, which is consistent with the gap $\sigma_{k+1}/\sigma_k$ (not $k$ itself) controlling convergence. \textbf{TODO: plot $\sigma_{k+1}/\sigma_k$ to confirm.}
+In \texttt{float32}, the stopping quantity cannot fall below roundoff of order $10^{-6}$--$10^{-7}$. Any tol near or under this floor may never trigger, so a maximum sweep count is necessary. Conversely, with $\rho$ close to 1 a sweep changes the subspace very little, so $\text{tol}=10^{-4}$ can stop before the subspace has truly converged. This still gives a near-optimal low-rank error, but not the exact $\mathbf{U}_k$.
 
-\subsection{Failure Case and Mathematical Explanation}
+\paragraph{Failure cases.}
+\begin{enumerate}
+\item \textbf{No spectral gap} ($\sigma_k\approx\sigma_{k+1}$): $\rho\approx1$, so convergence is very slow, and when $\sigma_k=\sigma_{k+1}$ the rank-$k$ subspace is not unique and the iteration does not converge to a fixed one. The approximation error $\sum_{i>k}\sigma_i^2$ is still near-optimal, so reconstruction quality is usually fine even though the basis is unstable.
+\item \textbf{Bad start:} if $\mathbf{U}_k^T\mathbf{Q}_0$ is singular, the iteration never captures some of $\mathbf{u}_1,\dots,\mathbf{u}_k$. For Gaussian $\mathbf{Q}_0$ this has probability zero, but near-singular draws in \texttt{float32} slow convergence.
+\item \textbf{Rank deficiency} ($k>\operatorname{rank}(\mathbf{M})$): $\mathbf{Z}$ or $\mathbf{Y}$ loses full column rank, so $\mathbf{R}$ is singular and QR produces arbitrary directions.
+\end{enumerate}
 
 % ---------- 8. Discussion and Recommendation ----------
 \section{Discussion and Recommendation}
